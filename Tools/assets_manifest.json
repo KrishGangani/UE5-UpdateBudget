@@ -1,0 +1,100 @@
+{
+ "dest": "../UpdateBudget/ArtSource",
+ "assets": [
+  {
+   "source": "polyhaven",
+   "id": "kiara_9_dusk",
+   "kind": "hdri",
+   "res": "8k",
+   "format": "hdr"
+  },
+  {
+   "source": "polyhaven",
+   "id": "wooden_lantern_01",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "modular_wooden_pier",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coast_line_01",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coast_line_02",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coast_rocks_01",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coast_rocks_02",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coastal_cliff_01",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "coast_land_rocks_04",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "sand_rocks_small_01",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "polyhaven",
+   "id": "ocean_buoy",
+   "kind": "model",
+   "res": "2k",
+   "format": "gltf"
+  },
+  {
+   "source": "url",
+   "id": "vistula_waves",
+   "url": "https://opengameart.org/sites/default/files/VistulaShort.mp3",
+   "file": "VistulaShort.mp3",
+   "license": "CC0 1.0",
+   "author": "RandomMind",
+   "page": "https://opengameart.org/content/sea-and-river-wave-sounds"
+  },
+  {
+   "source": "url",
+   "id": "synthwave_4k",
+   "url": "https://opengameart.org/sites/default/files/001_Synthwave_4k.mp3",
+   "file": "001_Synthwave_4k.mp3",
+   "license": "CC0 1.0",
+   "author": "The Cynic Project (cynicmusic.com)",
+   "page": "https://opengameart.org/content/calm-ambient-1-synthwave-4k"
+  }
+ ]
+}

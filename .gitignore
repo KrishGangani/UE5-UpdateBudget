@@ -30,3 +30,9 @@ Benchmarks/*_console.txt
 # Parked drafts (code and docs not yet applied); never committed.
 _wip/
 Portfolio/
+
+# Showcase media pipeline: downloaded CC0 source art (re-fetch with Tools/fetch_assets.py), the imported Showcase
+# content (rebuilt by Tools/showcase/*.py) and the separate Showcase package. Large and reproducible, so never committed.
+UpdateBudget/ArtSource/
+UpdateBudget/Content/Showcase/
+Build_Showcase/

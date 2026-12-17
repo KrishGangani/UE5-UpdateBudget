@@ -23,8 +23,10 @@ Section ids use one letter per part: **A** project and build files, **P** the pl
 | G1–G2 | `UBDemoBrainComponent`, `UBDemoAgent` | The workload |
 | G3 | `UBBenchmarkSubsystem` | The benchmark director |
 | G4 | `UBBaselineBands.h`, `UBBaselineDriverSubsystem` | The baselines B2 and B3 |
+| G5 | `UBShowcaseSpawner` | Media only: puts the benchmark's agents into the dressed Showcase map |
 | T1–T8 (and T3b) | `Private\Tests\*` in the plugin and game modules, and the editor test module (A6b) | The 40 automation tests (38 checks and 2 SC7 measurements) |
 | M1–M10 | `Tools\*.py` | Running batches, computing statistics, the SC4–SC7 checks, and the Insights drill-down |
+| S1–S9 | `Tools\fetch_assets.py`, `Tools\annotate.py`, `Tools\showcase\*` | The Showcase media pipeline: CC0 art, scene, cameras, renders, captures, stills and videos. Media only; no result comes from it |
 
 **Old ids → new ids.** 09 and older commits refer to the step-by-step ids. They map as follows: A1–A8 → A1–A8; B1, B2, F3, H3, I1 → P5; B3, F4, G4, H1, H2, H4, I2 → P6; B4 → G1; B5 → G2; B6, D3 → G3; C1 → M2; C2, E5 → M3; D1 → G4; D2 → A1, A3; E1, E2, F2, G3 → P1; E3 → T3; E4 → A8; E6 → M4; F1 → P4; F5, I3 → T2 (and A6); F6, H5 → T4; G1 → P2; G2 → P3; G5 → M3, M5; G6 → T5; I4 → T6.
 
@@ -674,6 +676,44 @@ Until Phase 6 the bands were constants in the driver that matched UpdateBudget's
 | `GetStatId` → `RETURN_QUICK_DECLARE_CYCLE_STAT(…, STATGROUP_Tickables)` | Required by `FTickableGameObject`; gives the tick a named entry in `stat` and Insights |
 | **Not in this class:** the cost of the engine's cooldown list | An agent that has ever had a non-zero interval stays on the tick manager's cooling-down list and is rescheduled every frame (`TickTaskManager.cpp:1538`), even after returning to 0. That cost is inside `GameThreadTime`, so the comparison stays fair, but outside `Retune`. It is examined with Unreal Insights (H6) |
 
+
+### G5. `UBShowcaseSpawner.h` / `.cpp`: the agents of the Showcase map (media only, 2026-12-18)
+
+The Showcase map (Part S) is a dressed scene for screenshots and videos. This actor puts **the benchmark's own agent class** (`AUBDemoAgent` with its `UUBDemoBrainComponent`, unchanged) into it, with a lantern mesh instead of the cube and a natural layout instead of the grid. Nothing in the benchmark path places or references it: the bench world has no authored map, and `UUBBenchmarkSubsystem` only spawns with `-UBAgents=`.
+
+| Line(s) | What, why, and what breaks if it changes |
+|---|---|
+| `UCLASS() class AUBShowcaseSpawner : public AActor` | **A placed actor, not a subsystem.** The spawn area, mesh and count belong to one hand-dressed map and are saved with it (the scene script sets them). A world subsystem would exist in every world, the bench world included, and would need its own rule for "not here". No `Blueprintable`: nothing derives from it |
+| `PrimaryActorTick.bCanEverTick = false;` | All work is in `BeginPlay` and on a timer. An actor that never ticks costs nothing per frame, so the Showcase's game-thread time is the agents' and the system's, not the spawner's |
+| `RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));` | Gives the actor a transform (location and yaw place the ellipse). Without a root component an actor has no location to edit or save |
+| `UPROPERTY(EditAnywhere, Category = "Showcase", meta = (ClampMin = "0")) int32 NumAgents = 4000;` | `EditAnywhere`: set per placed instance (the scene script writes it) and visible in the Details panel. `ClampMin`: the editor refuses negatives. **4,000** because that is the headline N of the benchmark, so the debug view in the videos shows the same agent count as the numbers on the captions. `int32` like every count in this project. Not `BlueprintReadWrite`: no Blueprint reads it |
+| `FVector2D AreaRadii`, `float Clearance = 60.f`, `int32 Seed = 1` | The ellipse's semi-axes (the map uses 340 × 300 m), the gap between two neighbouring patrol circles (about a lantern's width), and the placement seed (same seed, same layout and patrol phases in every render, so a re-render matches the last one) |
+| `TObjectPtr<UStaticMesh> AgentMesh;`, `TArray<TObjectPtr<UMaterialInterface>> AgentMaterials;` | Hard references, on purpose: cooking the map then cooks the lantern mesh and the glow material with it. A soft reference would need its own load and would not be cooked unless listed. `TObjectPtr` is the UE5 member pointer type for UPROPERTYs (tracked by GC, resolved lazily in editor builds) |
+| `float AgentScale`, `float SwitchEverySeconds` | The lantern's scale (1 = the scan's real size, about 53 cm tall) and the live switch period (0 = off) |
+| `UPROPERTY(Transient) TArray<TObjectPtr<AUBDemoAgent>> Agents;` | Keeps the spawned agents listed. `UPROPERTY` makes the references visible to the garbage collector; `Transient` keeps them out of the saved map (they are created at play time) |
+| `FTimerHandle SwitchTimer;` | Identifies the looping timer so `EndPlay` can clear it |
+| `BeginPlay`: `FParse::Value(FCommandLine::Get(), TEXT("UBShowcaseAgents="), Count);` | An optional command-line override, the same pattern as the benchmark's `-UBAgents=`. `FParse::Value` leaves `Count` unchanged when the switch is absent |
+| `UE_LOG(LogUBShowcase, Display, TEXT("Showcase: spawned %d of %d agents (seed %d)."), …)` | The render and capture scripts check this line; if the ellipse can't hold the requested count the log says how many fitted instead of failing silently. `DEFINE_LOG_CATEGORY_STATIC`: a category private to this file |
+| `GetWorldTimerManager().SetTimer(SwitchTimer, this, &AUBShowcaseSpawner::ToggleUpdateBudget, SwitchEvery, true);` | A looping timer, not a tick: the switch runs once every N seconds and costs nothing in between. The timer manager calls a member function on `this`; it is safe because `EndPlay` clears it |
+| `EndPlay`: `GetWorldTimerManager().ClearTimer(SwitchTimer);` | `AActor` does not clear an actor's timers in `EndPlay` by itself, so the class does it. A timer outliving its actor would call into a destroyed object |
+| `SpawnAgents`: `GetDefault<UUBDemoBrainComponent>()->GetPatrolRadius()` | Reads the patrol radius from the brain's class default object instead of copying "300" here, so a change to the workload changes the spacing too |
+| `MinSpacing = Max(1, 2 × PatrolRadius + Clearance)` | Two patrol circles can't touch if their centres are more than two radii apart. Agents have no collision, so without this two lanterns could pass through each other on camera |
+| `Cell = MinSpacing / UE_DOUBLE_SQRT_2`, `Grid.Init(INDEX_NONE, GridX * GridY)` | The background grid of Poisson-disk sampling: a cell of side d/√2 holds at most one accepted point, and any point closer than d is within two cells in each direction, so a candidate is tested against at most 25 cells, not against every accepted point. 4,000 points with a naive test would be about 8 million distance checks per 4,000 attempts |
+| `FRandomStream Random(Seed);` | A seeded generator: the same layout every run. `FMath::Rand` would differ per run |
+| `MaxAttempts = Count * UBShowcase::AttemptsPerAgent` (30) | Dart throwing: random candidates, rejected if too close. 30 tries per wanted point is the usual stopping rule; it bounds the time when the area is full |
+| `Radius = Sqrt(Random.FRand())`, `Angle = FRandRange(0, 2π)`, scaled by `AreaRadii` | Uniform in the unit disc needs the square root of a uniform number for the radius (without it points bunch at the centre); stretching by the semi-axes keeps it uniform in the ellipse |
+| The 5 × 5 neighbour loop with `FVector2D::DistSquared(…) < FMath::Square(MinSpacing)` | Squared distances: no square root per test |
+| `Grid[CellY * GridX + CellX] = Points.Add(Candidate);` | `TArray::Add` returns the new index, stored in the cell |
+| `Center = AreaTransform.GetLocation() + AreaTransform.GetRotation().RotateVector(FVector(Point, 0.0))` | The ellipse follows the actor's location and yaw, so the scene script places it like any actor |
+| `World->SpawnActorDeferred<AUBDemoAgent>(…, ESpawnActorCollisionHandlingMethod::AlwaysSpawn, ESpawnActorScaleMethod::OverrideRootScale)` | **Deferred**, as the benchmark spawns: `InitPatrol` and the mesh are set before the agent's `BeginPlay` registers its brain. `AlwaysSpawn`: the agent has no collision, so nothing should be tested. `OverrideRootScale`: the agent's constructor scales its root to 0.5 for the cube; the default `MultiplyWithRoot` would multiply `AgentScale` by 0.5 (`Actor.cpp:4313-4321`, parameter at `World.h:3851-3858`) |
+| `Agent->GetBrain()->InitPatrol(Center, Phase0);` | The same call the benchmark director makes: same circle radius, speed and compute step, so the scheduler sees exactly the benchmark's client |
+| `FindComponentByClass<UStaticMeshComponent>()` → `SetStaticMesh`, `SetMaterial` per non-null slot | Swaps only what is visible. The brain, the budget category and the update path are untouched. An empty slot keeps the lantern's own wood material; slot 1 gets the glow |
+| `FinishSpawning(FTransform(…, GetPatrolPosition(0.0), Scale))` | Starts the agent on its circle at its phase, so the first frame already shows the layout and there is no jump on the first update |
+| `ToggleUpdateBudget`: `Enabled->Set(Wanted, ECVF_SetByCode)` | The same switch the benchmark's live-switch test uses. `SetByCode` outranks the `-ini` value the run started with (`SetByCommandline`), so the toggle wins; a console command (`SetByConsole`) would still win over it. The subsystem applies the change at the end of the next frame (P6d) |
+| The log line `"Showcase: ub.Enabled -> %d at %.2f s"` | The performance capture reads these lines (S7) to put the "native" and "UpdateBudget" labels at the real switch times |
+
+**Weaknesses.** The layout is computed on the game thread in `BeginPlay` (about 120,000 candidate tests for 4,000 agents, a few milliseconds once); fine for a showcase, not for streaming in a large world. The mesh swap relies on the agent having exactly one static mesh component.
+
 ---
 
 ## Part T · The tests
@@ -938,3 +978,99 @@ The question SC6 asks is not "how fast" but "do the agents still do the right th
 | Per frame = divided by the count of `FEngineLoop::Tick` | One per game-thread frame; seen in the export (1,803 per run: 600 warm-up + 1,200 capture frames + start-up) |
 | Sorted by **exclusive** time, with inclusive time and calls per frame | Inclusive time lists nested wrapper scopes (`Frame`, `Tick_Engine`, …) first; exclusive time is where the time is actually spent. Calls per frame shows whether a timer is per frame (1.0) or per agent (hundreds) |
 | Not a result | Traces cover the whole run, including start-up, and tracing changes what it measures (B2's traced game-thread medians, 3.48 and 3.74 ms, sit 0.4–0.6 ms above its untraced matrix median; UB 1 ms's, 2.85 and 3.00 ms, within 0.1 ms of its own). The headline numbers stay with the untraced batches (08 §7) |
+
+---
+
+## Part S · The Showcase media pipeline (`Tools\fetch_assets.py`, `Tools\annotate.py`, `Tools\showcase\*`; 2026-12-18)
+
+**Media only.** Nothing here produces or changes a result: the plugin, the bench map, the bench configs and the bench package (`Build\`) are untouched, and every number in the media is copied from a bench batch. The pipeline exists so the screenshots and videos can be rebuilt from git: the art is downloaded and checked against pinned hashes, and the map, materials, cameras and presets are written by scripts (the generated content, `Content\Showcase\`, the art, `ArtSource\`, and the Showcase package, `Build_Showcase\`, are git-ignored). Every engine step runs through the machine's job queue. The order:
+
+`fetch_assets.py` → `make_water_normal.py` → `ue_import_assets.py` → `ue_build_scene.py` → `ue_build_sequences.py` → `run_mrq.py` / `render_shots.py` → `package_showcase.bat` → `capture_performance.py` → `make_stills.py` → `make_videos.py`
+
+**Decisions recorded here** (the "why" of the scene):
+- **Theme: "Lantern Cove", 4,000 floating lanterns at blue hour.** Every lantern is one benchmark agent, so the picture *is* the workload: thousands of independent things that each need an update. Poly Haven's "lighthouse" collection turned out to hold only interior props, so the coast was built from its coast scans, a pier, a cliff and buoys, with the Kiara 9 Dusk HDRI's mountains as the far shore.
+- **Lanterns, not characters.** Skeletal animation would add its own cost and its own budget (the Animation Budget Allocator), and the scene would then show two systems at once. A static-mesh agent keeps the scene about the game-thread update budget.
+- **One agent class.** The spawner (G5) spawns `AUBDemoAgent` with its brain unchanged; only the mesh differs.
+- **The bench path is not touched.** Lumen is turned on by the Showcase map's own post-process volume; mesh distance fields only per process and for the Showcase cook (06 §45). The four editor plugins load only in Editor targets (A1).
+
+### S1. `Tools\fetch_assets.py`, `Tools\assets_manifest.json`, `Tools\assets_lock.json`, `CREDITS.md`
+
+| Part | Why |
+|---|---|
+| `assets_manifest.json`: 13 entries (1 HDRI, 10 glTF models at 2k, 2 audio files by URL) | Written by hand; one entry per asset actually used. Eight assets tried during scene building and not used (lamps, crates, barrels, a second cliff, two ambientCG ground sets) were removed again, so the credits list only what is in the media |
+| Only CC0 sources: Poly Haven and ambientCG by source; a `url` entry must state `CC0 1.0` or `Public Domain` | Each `url` entry's page was read before adding it: both audio files are CC0 on their OpenGameArt pages (RandomMind's wave sounds, The Cynic Project's "Calm Ambient 1 (Synthwave 4k)") |
+| `assets_lock.json`: size and SHA-256 of every file, pinned on first download | A later fetch that gets different bytes stops with an error instead of silently changing the art |
+| `CREDITS.md` generated from the manifest | One row per asset with author, licence and link. CC0 needs no attribution; it is given anyway |
+
+### S2. `make_water_normal.py`
+
+A tileable water normal map made in numpy (96 sine waves with integer wave vectors, so they repeat exactly over the tile; seed 7; 1024²), saved as `ArtSource/generated/T_WaterRipples_N.png`. Our own texture, so no licence question. Integer wave vectors are what make it tile: a non-integer one would leave a seam at the tile edge.
+
+### S3. `ue_python.bat`
+
+Runs one editor Python file as a commandlet: `UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script="<file>" -EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities,SequencerScripting,MovieRenderPipeline -unattended -nosplash -nullrhi -nosound`. The commandlet parses `-Script=` itself (`PythonScriptCommandlet.cpp:15-38`). `-EnablePlugins=` turns plugins on for this process only (`PluginManager.cpp:1546`, parsed at `:1473-1480`). **The `.uproject` is unchanged:** a first attempt listed these four plugins in it (editor targets only), and every cook then failed on Movie Render Queue's editor widgets ("module not available on the platform", 07), which would also have broken the bench `package.bat`. Enabling them per process keeps the bench project exactly as committed. Backslashes become forward slashes so the quoted path needs no escaping. `-nullrhi`: building assets needs no GPU.
+
+### S4. `ue_import_assets.py`
+
+| Part | Why |
+|---|---|
+| `scan_paths_synchronous(["/Game", "/Interchange"], True)` first | A commandlet does not scan the asset registry up front; without it the engine's pipeline assets are "not found" (first run failed this way) |
+| A copy of Epic's `DefaultGLTFAssetsPipeline` (the default glTF stack is listed in `BaseEngine.ini:3786`) with `combine_static_meshes_behavior = ALL` (`InterchangeGenericMeshPipeline.h:79`), `build_nanite = True`, `collision = False` | One static mesh per model (an agent can show one mesh), Nanite for the dense scans, no collision because nothing in the Showcase collides. A copy, so the engine's asset is never changed |
+| `ImportAssetParameters.override_pipelines` = [the copy, `DefaultGLTFPipeline`] (`InterchangeManager.h:394,429`), `import_asset` (`:648`) | The documented way to run a custom pipeline stack from script |
+| Normal maps → `TC_NORMALMAP`, linear data maps → `srgb = False` | Interchange can't know from a file name that a JPG holds normals or roughness; wrong settings shade the surface wrongly |
+| `Saved/showcase_import_report.json` | Every mesh's bounds and material slots: the scene script's placements were sized from it (for example the pier's −0.99 m base and the lantern's 0.53 m height) |
+
+### S5. `ue_build_scene.py`: the map `/Game/Showcase/Maps/Showcase`
+
+Deletes and rebuilds every material and the whole map on each run, so the scene is defined by this file.
+
+| Part | Why |
+|---|---|
+| `enable_nanite_on_imported_materials()` | Sets an instance-level Nanite usage override on every imported material instance; without it `-game` runs drew the default material on the Nanite meshes (06 §45, 07) |
+| `M_SC_Sky`: unlit, two-sided, `is_sky`, a Custom node that rotates the view direction by `YawDegrees` and samples the HDRI cube | The sky dome. The rotation is the same formula the sky light uses for a rotated cubemap (`ReflectionEnvironmentShaders.usf:202`) |
+| `M_SC_Water`: two panned world-space ripple normals (24 m and 72 m tiles), blended and flattened with distance; near-black base colour, specular 0.25, roughness 0.05 | Calm water that mirrors the lanterns. World-space UVs, so a 60 km plane has no stretched texture. **Tuned by looking:** ripple strength 0.3 looked like a choppy sea, 0.12 still too busy close up; 0.08 kept |
+| `M_SC_LanternGlass`: opaque, emissive (1, 0.42, 0.12) × 120, Nanite usage | Opaque on purpose: opaque glow shows up in the water's reflections and in Lumen's screen traces; translucent glass would not |
+| Sky dome (engine sphere × 200,000), sky light (**real-time capture** of the dome), a dim moon (0.35 lux, blue), exponential height fog with volumetric fog and the HDRI as its inscattering colour | **Changed after a render:** a sky light with its own rotated cubemap left a bright glow in the water where the sky was dark; capturing the dome makes light and reflections match the sky by construction |
+| Unbound post-process volume: Lumen GI and reflections, manual exposure −2.5, bloom, vignette, film grain, chromatic aberration (fringe 0.15) | Lumen for this map only. **Tuned by looking:** exposure 0 burned out the sky; −1.5 still too bright for blue hour |
+| Water plane, coast scans along the shore, a cliff at 2.5× to the south, three pier segments, three buoys | A **flat land plane and a second cliff were removed** after renders: the plane read as a grey slab, and the cliff's flat top read as a box on the horizon |
+| `UBShowcaseSpawner` at (360 m, 0, −2 cm): 4,000 agents, ellipse 340 × 300 m, clearance 60 cm, seed 1, lantern mesh, glow material in slot 1 | The agents (05 G5). 2 cm below the water line so the lantern's base sits in the water |
+| `PlayerStart` 200 m below the water, far away | The default pawn (a sphere with a shadow, `DefaultPawn.cpp:63-72`) spawns there, out of every shot |
+| `SKY_YAW = -179` | Chosen by eye from panorama renders (09 "Showcase media") |
+
+### S6. `ue_build_sequences.py` and `shots.json`
+
+| Part | Why |
+|---|---|
+| `shots.json` → `stills` (7 fixed cameras), `shots` (6 camera moves), `live` (the packaged run's camera path) | All cameras in one data file: changing a shot is an edit and a re-run, not editor work |
+| Cameras: `CineCameraActor`, manual focus, focal length and aperture per shot | A physical camera: depth of field from aperture and focus distance, like a real lens |
+| `SEQ_Preview`: 2 frames per still, one camera cut each | Movie Render Queue warms up before every camera cut, so each still gets a settled Lumen and TSR history. The **first** frame of each cut is kept (07) |
+| One `SEQ_<shot>` per move: keys of location + look-at point, rotation computed per key, yaw unwrapped, auto tangents | Two keys give a smooth ease-in/ease-out move; unwrapping stops a 350° → 10° pair from spinning the long way |
+| `CFG_Preview` (1920×1080, 1 sample), `CFG_Final` (3840×2160, 4 temporal samples), `CFG_Still` (3840×2160, 16), all PNG, cinematic game overrides, warm-up frames rendered | Previews in under a minute; finals with temporal accumulation for clean edges and motion. 4 samples for the moves keeps the render near two hours on this laptop; 16 for stills |
+| `build_live_map`: duplicates the map to `Showcase_Live`, removes the copied cameras, **then** makes the live camera and `SEQ_Live` in the copy, checks every binding with `locate_bound_objects` (`MovieSceneSequenceExtensions.h:446`), and adds a `LevelSequenceActor` with `SEQ_Live`, `auto_play`, loop −1 (06 §44) | The packaged run needs a moving camera without Movie Render Queue. A separate map, because an auto-playing sequence in the render map would fight Movie Render Queue's sequence for the camera. **Fixed after a test capture:** a camera bound in the Showcase map did not resolve in the duplicate, so the packaged game sat at the player start; the check now stops the script if a binding resolves to nothing (07) |
+
+### S7. `run_mrq.py`, `render_shots.py`, `package_showcase.bat`, `capture_performance.py`
+
+| Part | Why |
+|---|---|
+| `run_mrq.py`: `UnrealEditor-Cmd.exe <uproject> <map> -game -LevelSequence=… -MoviePipelineConfig=…` (`MovieRenderPipelineCommandLine.cpp:148,153`), the distance-field `-ini`, `ub.Enabled` and `ub.Debug` as separate `-ini:Engine:[ConsoleVariables]` arguments | The same way the benchmark sets cvars before start-up. Separate arguments, because a comma-joined `-ini` value is "supported for legacy reasons only" (`ConfigCacheIni.cpp:2453-2455`). Renders run with **`ub.Enabled 1`**: the Showcase shows the system working, not native ticks. Exits 3 when no frame was written |
+| `render_shots.py` | One Movie Render Queue run per shot, one queue job for all: a failure stops at that shot and keeps the earlier frames |
+| `package_showcase.bat` | BuildCookRun with only the live map (`-map`, `-MapsToCook`), its own staging and archive folders (`-stagingdirectory`, `-archivedirectory`, under `Build_Showcase\`), and distance fields for this cook only (`-AdditionalCookerOptions`). Flags verified in `AutomationUtils/ProjectParams.cs` (lines in the script's header). The cook itself uses the default `Saved\Cooked\Windows`: with `-CookOutputDir` the IoStore staging step still looked in the default folder and failed (07). `Saved\Cooked` is a generated folder, rewritten by the next bench cook; the bench `Build\` package is not touched |
+| `capture_performance.py` | Starts the packaged build on the live map in a borderless 2560×1440 window at 0,0 (06 §45) in native mode, with `-UBShowcaseSwitchEvery`, `stat unit` and `ub.Debug 2`. Two flags make 2560×1440 real pixels on this 150 % display: `bAllowHighDPIInGameMode=True` for this run (off by default, `BaseEngine.ini:1477`; without it Windows stretched a 2560×1440 back buffer to a blurred 3840×2160 window) and `-ForceRes` (else the engine shrinks the window to the work area, `GameEngine.cpp:413-414`). It checks with the Win32 API that the client area covers 2560×1440 at 0,0 and has stopped changing size (it refuses to record otherwise); waits for warm-up; records with ffmpeg's `gfxcapture` (Windows Graphics Capture of that window), `fps=60`, NVENC at constant quality 14; then stops the game and stores the switch times from the game log (UTC timestamps) next to the video |
+
+### S8. `make_stills.py`, `annotations.json`, `Tools\annotate.py`
+
+| Part | Why |
+|---|---|
+| `raw`: first frame of each still's cut → `Portfolio/Screenshots/Raw/<nn>_<name>.png` (3840×2160) and `Media/Screenshots/Raw/<nn>_<name>_web.jpg` (1920 px) | Full-size files stay out of git (Portfolio is git-ignored; the repository hook refuses files over 20 MB); the 1920 px copies are what the README shows |
+| `debug`: frames of the real-time capture at given times | The debug-view stills: Movie Render Queue can't show debug draws (08 §4). They are 2560×1440, the capture's size, and labelled as real-time frames |
+| `annotated`: `annotate.py` on `annotations.json` | `annotate.py` (shared portfolio tool) draws minimal Inter captions on a copy, never on the raw file. Every value in `annotations.json` is copied from the bench batch `2026-12-17_233209_p8matrix` (README "Results"); the script computes nothing |
+| Every image is re-saved by Pillow | No renderer or encoder metadata survives |
+
+### S9. `make_videos.py`
+
+| Part | Why |
+|---|---|
+| `cards`: title card, end card and caption overlays drawn with Inter (OFL, `Tools/fonts`) | The same type as the annotated stills. The end card's numbers are the bench batch's |
+| `cinematic`: title → five moves → two clips of the real-time debug view (native, then UpdateBudget; scaled up from 2560×1440 and captioned as such) → the last move → end card; 0.8 s cross-fades; ambience (waves) plus a quiet music bed; H.264 High, yuv420p, CRF 17, `+faststart` | The debug view is the engineering half of the story, and the only honest source of it is the real-time capture. Frame files are found by their first name: Movie Render Queue writes `no shot.NNNN.png` for a sequence with one camera cut and `no shot(1).NNNN.png`, … when there are several |
+| `performance`: the capture with a mode label placed at the logged switch times and a note that its timings are illustrative; ambience only; H.264 High, 60 fps | The label must match what the game was doing, so it comes from the game's own log, not from the planned switch period |
+| `-map_metadata -1`, `-fflags +bitexact` | No encoder or source metadata in the files |

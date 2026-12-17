@@ -49,6 +49,8 @@
 
 Neither is ever on in a benchmark: the text and the points are built only when the cvar asks for them.
 
+**Not visible in Movie Render Queue frames** (found while making the Showcase media, 2026-12-18). The points are temporary debug draws (lifetime 0). The game viewport flushes the temporary line batchers right after it draws its frame (`GameViewportClient.cpp:2105-2107`), and Movie Render Queue renders later, from its end-of-frame handler (`MoviePipeline.cpp:273`, `RenderFrame()` at `:686`). A test render with `ub.Debug 2`, budgeted mode confirmed in its log, had no green or red pixel in any frame. So every image of the debug view in this project is a frame of a **real-time capture of the packaged Showcase build** (§10), which is also what a developer actually sees.
+
 ## 5. Stats and ticks
 
 | Command | What it shows | Source |
@@ -99,3 +101,23 @@ How to read them together:
 - A Blueprint client's **Event Tick** runs only natively; the subsystem warns once per class and world (§2). Move the logic into the **Budgeted Update** event.
 - Editor builds compile Blueprints with debug sites, the instructions the Blueprint debugger's breakpoints use (`KismetCompilerMisc.cpp:2502–2517`, `KismetCompilerVMBackend.cpp:1969–1975`), so a client's Budgeted Update event can be stepped through in PIE. The S8 measurement includes their cost (09 S8).
 - `Runaway loop detected` in a test that makes many Blueprint calls in one frame: reset the VM's step count per batch with `GInitRunaway()`, as the world tick does every frame (05 T6).
+
+## 10. Showcase media: how the debug view was captured
+
+Media only (2026-12-18). Nothing here is a measurement; the project's numbers come from the bench batches (09).
+
+**Why a real-time capture.** Movie Render Queue frames can't contain the debug view (§4), so every debug-view image and clip is a recording of the packaged Showcase build (`Build_Showcase\`, its own package of the map `/Game/Showcase/Maps/Showcase_Live`, 05 S7) running in real time.
+
+**The path, and what went wrong on the way** (`Tools\showcase\capture_performance.py`):
+
+| Step | What it does | Found while testing it |
+|---|---|---|
+| Window | A borderless 2560×1440 window at 0,0 of the 2560×1600 display: `-windowed -ResX=2560 -ResY=1440 -ForceRes -WinX=0 -WinY=0` and `bUseBorderlessWindow=True` (06 §45) | Without `-ForceRes` the engine shrank the window to fit the work area (1423×889). Without `bAllowHighDPIInGameMode=True` the game is DPI-unaware and Windows stretched its 2560×1440 back buffer to a 3840×2160 window (blurred `stat unit` text at 1:1). Both are set for this run only |
+| Size check | From a per-monitor-DPI-aware Python process, reads the window's client rectangle until it covers 2560×1440 at 0,0 and has kept its size for three polls | A transient 2560×1600 size was accepted once before the stability check existed. The script refuses to record a wrong size (exit 4) |
+| Camera | `SEQ_Live` (a 60 s ping-pong over the agents), auto-played in a loop by a Level Sequence Actor | The first build sat at the player start: the camera binding didn't resolve in the duplicated map (07). Fixed and checked with `locate_bound_objects` |
+| Modes | Starts native (`ub.Enabled 0`); the Showcase spawner flips `ub.Enabled` every 20 s and logs each switch | The switch times come from the game log (UTC timestamps), not from the plan: the edit places each label at the logged time |
+| Recording | ffmpeg `gfxcapture` (Windows Graphics Capture of that window, cursor off, at most 60 frames per second), `fps=60`, NVENC at constant quality 14, `-map_metadata -1` | The display runs on the integrated GPU (Optimus), so frames cross to system memory before encoding |
+
+**Verified on the 80 s capture** (queue job `20261218_045537_a69563`): 2560×1440, 60 fps constant, 4,800 frames, 80.000 s; capture speed 0.996–0.999×; five logged switches. **Duplicated frames:** a frame-to-frame difference test (mean absolute difference of 480×270 greyscale frames; the values split cleanly into < 0.2 and > 0.3) finds 1,506 of 4,800 frames repeated, at most 5 in a row: about 44 new frames per second in budgeted stretches and 38 in native ones. The game delivered fewer than 60 frames per second under capture (Lumen at 1440p on a laptop GPU, plus the cross-GPU copy), and the `fps=60` filter repeats frames to keep a constant 60 fps file. The file is honest 60 fps video of a game running below 60 fps; nothing was interpolated.
+
+**What the on-screen numbers are.** `stat unit` and the `ub.Debug` line are the game's own, live. They are **illustrative**: the run has Lumen, a dense art scene, a screen recorder and no CPU pinning. In budgeted mode nearly every point stays green: at a 2 ms budget each agent is updated about every 0.1 s, far inside its staleness limit, so the shading towards red that 08 §4 describes rarely shows here.
