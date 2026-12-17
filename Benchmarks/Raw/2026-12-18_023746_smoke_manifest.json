@@ -1,0 +1,991 @@
+{
+  "environment": {
+    "date": "2026-12-18T02:37:46",
+    "engine": "5.8.4 (CL 58902052)",
+    "build_config": "Development (packaged)",
+    "compiler": "MSVC 14.44.35229, Windows SDK 10.0.22621.0",
+    "cpu": "Intel(R) Core(TM) i7-14650HX",
+    "gpus": "Intel(R) UHD Graphics (driver 32.0.101.7088); NVIDIA GeForce RTX 5070 Laptop GPU (driver 32.0.16.2147)",
+    "ram_gb": "31.6",
+    "os": "Microsoft Windows 11 Home Single Language build 26300",
+    "power_plan": "Power Scheme GUID: 6fecc5ae-f350-48a5-b669-b472cb895ccf  (Turbo)",
+    "on_ac_power": true,
+    "resolution": "1280x720 windowed, default scalability",
+    "common_args": "-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd",
+    "cpu_affinity": "0xFFFF (performance cores only; hybrid CPU)"
+  },
+  "runs": [
+    {
+      "name": "2026-12-18_023746_smoke_B0_N1000_r0_prime",
+      "config": "B0",
+      "agents": 1000,
+      "work": null,
+      "run": 0,
+      "priming": true,
+      "exit_code": 0,
+      "wall_seconds": 8.0,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_B0_N1000_r0_prime",
+      "capture": "2026-12-18_023746_smoke_B0_N1000_r0_prime.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 5.4431433333333334,
+          "min": 4.297,
+          "median": 5.0636,
+          "p95": 8.297984999999997,
+          "p99": 9.927585999999998,
+          "max": 10.4448
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 5.466249375,
+          "min": 4.3229,
+          "median": 5.06425,
+          "p95": 7.979209999999999,
+          "p99": 10.181017,
+          "max": 11.6641
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 4.249505625,
+          "min": 2.7748,
+          "median": 4.0489,
+          "p95": 6.776829999999997,
+          "p99": 8.392899999999997,
+          "max": 9.0663
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.4571079166666667,
+          "min": 2.994,
+          "median": 3.31855,
+          "p95": 4.3596449999999995,
+          "p99": 5.164444999999997,
+          "max": 5.7707
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 1000.0,
+          "min": 1000.0,
+          "median": 1000.0,
+          "p95": 1000.0,
+          "p99": 1000.0,
+          "max": 1000.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 16.6667,
+          "min": 16.6667,
+          "median": 16.6667,
+          "p95": 16.6667,
+          "p99": 16.6667,
+          "max": 16.6667
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_B0_N1000_r0_prime_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_B0_N1000_r1",
+      "config": "B0",
+      "agents": 1000,
+      "work": null,
+      "run": 1,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 6.1,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_B0_N1000_r1",
+      "capture": "2026-12-18_023746_smoke_B0_N1000_r1.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 4.919633541666667,
+          "min": 4.3002,
+          "median": 4.746449999999999,
+          "p95": 5.575245,
+          "p99": 7.076089999999999,
+          "max": 8.4671
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 4.942525416666667,
+          "min": 4.3545,
+          "median": 4.79165,
+          "p95": 5.497954999999998,
+          "p99": 7.169734,
+          "max": 8.8142
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.8184883333333333,
+          "min": 2.769,
+          "median": 3.9626,
+          "p95": 4.5669,
+          "p99": 5.222405999999989,
+          "max": 8.3223
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.4045843749999998,
+          "min": 3.0023,
+          "median": 3.3701,
+          "p95": 3.8507299999999995,
+          "p99": 4.045566999999999,
+          "max": 4.572
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 1000.0,
+          "min": 1000.0,
+          "median": 1000.0,
+          "p95": 1000.0,
+          "p99": 1000.0,
+          "max": 1000.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 16.6667,
+          "min": 16.6667,
+          "median": 16.6667,
+          "p95": 16.6667,
+          "p99": 16.6667,
+          "max": 16.6667
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_B0_N1000_r1_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_UB_N1000_r1",
+      "config": "UB",
+      "agents": 1000,
+      "work": null,
+      "run": 1,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 6.7,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_UB_N1000_r1 -ini:Engine:[ConsoleVariables]:ub.Enabled=1",
+      "capture": "2026-12-18_023746_smoke_UB_N1000_r1.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 3.677714791666667,
+          "min": 3.0526,
+          "median": 3.45625,
+          "p95": 5.451439999999999,
+          "p99": 5.980950999999998,
+          "max": 11.9643
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 4.192881666666667,
+          "min": 3.1501,
+          "median": 3.8253000000000004,
+          "p95": 6.064955,
+          "p99": 8.164362999999996,
+          "max": 16.5847
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 4.13625875,
+          "min": 2.8375,
+          "median": 3.8388,
+          "p95": 6.2374149999999995,
+          "p99": 8.310452999999999,
+          "max": 9.546
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.55858625,
+          "min": 3.131,
+          "median": 3.4381,
+          "p95": 4.305809999999999,
+          "p99": 4.6636,
+          "max": 5.2135
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 543.8041666666667,
+          "min": 41.0,
+          "median": 570.5,
+          "p95": 652.0,
+          "p99": 661.0,
+          "max": 664.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 90.381945625,
+          "min": 16.6667,
+          "median": 91.66665,
+          "p95": 133.3333,
+          "p99": 150.0,
+          "max": 166.6667
+        },
+        "UpdateBudget/UpdateMs": {
+          "n": 480,
+          "mean": 2.0018527083333333,
+          "min": 1.9662,
+          "median": 1.9983,
+          "p95": 2.0001,
+          "p99": 2.1077470000000003,
+          "max": 2.5582
+        },
+        "UpdateBudget/MandatoryMs": {
+          "n": 480,
+          "mean": 0.105471875,
+          "min": 0.0467,
+          "median": 0.0681,
+          "p95": 0.33928499999999956,
+          "p99": 0.7157379999999998,
+          "max": 0.8553
+        },
+        "UpdateBudget/MandatoryRuns": {
+          "n": 480,
+          "mean": 16.25625,
+          "min": 12.0,
+          "median": 16.0,
+          "p95": 20.0,
+          "p99": 22.0,
+          "max": 22.0
+        },
+        "UpdateBudget/OverBudget": {
+          "n": 480,
+          "mean": 0.06458333333333334,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "UpdateBudget/NearMissed": {
+          "n": 480,
+          "mean": 0.0,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "UpdateBudget/GameThread/RunFrame": {
+          "n": 480,
+          "mean": 2.2433022916666667,
+          "min": 2.1155,
+          "median": 2.18575,
+          "p95": 2.5109999999999997,
+          "p99": 3.044103,
+          "max": 4.2523
+        },
+        "UpdateBudget/GameThread/Deadlines": {
+          "n": 480,
+          "mean": 0.05956375,
+          "min": 0.029,
+          "median": 0.0423,
+          "p95": 0.20102,
+          "p99": 0.2781499999999999,
+          "max": 0.3422
+        },
+        "UpdateBudget/SortMs": {
+          "n": 480,
+          "mean": 0.10088520833333334,
+          "min": 0.0502,
+          "median": 0.05895,
+          "p95": 0.3267349999999999,
+          "p99": 0.756463,
+          "max": 2.0079
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_UB_N1000_r1_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_UB_N1000_r2",
+      "config": "UB",
+      "agents": 1000,
+      "work": null,
+      "run": 2,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 6.7,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_UB_N1000_r2 -ini:Engine:[ConsoleVariables]:ub.Enabled=1",
+      "capture": "2026-12-18_023746_smoke_UB_N1000_r2.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 3.9271825000000002,
+          "min": 3.0717,
+          "median": 3.5324,
+          "p95": 6.0115799999999995,
+          "p99": 7.262773999999999,
+          "max": 8.2807
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 4.513083750000001,
+          "min": 3.1559,
+          "median": 4.087,
+          "p95": 7.209614999999998,
+          "p99": 8.237158999999998,
+          "max": 9.0761
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 4.443190625,
+          "min": 2.738,
+          "median": 4.0579,
+          "p95": 7.075974999999999,
+          "p99": 8.397617,
+          "max": 10.0334
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.559478125,
+          "min": 2.9959,
+          "median": 3.3346,
+          "p95": 4.957,
+          "p99": 5.326325999999999,
+          "max": 5.374
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 523.1583333333333,
+          "min": 32.0,
+          "median": 541.0,
+          "p95": 647.0,
+          "p99": 656.0,
+          "max": 660.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 94.89582999999999,
+          "min": 16.6667,
+          "median": 100.0,
+          "p95": 150.0,
+          "p99": 183.3333,
+          "max": 200.0
+        },
+        "UpdateBudget/UpdateMs": {
+          "n": 480,
+          "mean": 2.0008512499999997,
+          "min": 1.9461,
+          "median": 1.9983,
+          "p95": 2.00353,
+          "p99": 2.060008999999999,
+          "max": 2.5818
+        },
+        "UpdateBudget/MandatoryMs": {
+          "n": 480,
+          "mean": 0.09242916666666666,
+          "min": 0.0449,
+          "median": 0.0722,
+          "p95": 0.17384499999999997,
+          "p99": 0.4415389999999999,
+          "max": 1.3742
+        },
+        "UpdateBudget/MandatoryRuns": {
+          "n": 480,
+          "mean": 16.25625,
+          "min": 12.0,
+          "median": 16.0,
+          "p95": 20.0,
+          "p99": 22.0,
+          "max": 22.0
+        },
+        "UpdateBudget/OverBudget": {
+          "n": 480,
+          "mean": 0.09791666666666667,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "UpdateBudget/NearMissed": {
+          "n": 480,
+          "mean": 0.0,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "UpdateBudget/GameThread/RunFrame": {
+          "n": 480,
+          "mean": 2.2274141666666667,
+          "min": 2.1282,
+          "median": 2.19775,
+          "p95": 2.3788599999999995,
+          "p99": 2.7816999999999967,
+          "max": 3.1323
+        },
+        "UpdateBudget/GameThread/Deadlines": {
+          "n": 480,
+          "mean": 0.05763854166666667,
+          "min": 0.0278,
+          "median": 0.0471,
+          "p95": 0.11044499999999996,
+          "p99": 0.22366999999999965,
+          "max": 0.2685
+        },
+        "UpdateBudget/SortMs": {
+          "n": 480,
+          "mean": 0.0807575,
+          "min": 0.051,
+          "median": 0.06205,
+          "p95": 0.14822999999999997,
+          "p99": 0.45827699999999644,
+          "max": 0.835
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_UB_N1000_r2_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_B0_N1000_r2",
+      "config": "B0",
+      "agents": 1000,
+      "work": null,
+      "run": 2,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 9.7,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_B0_N1000_r2",
+      "capture": "2026-12-18_023746_smoke_B0_N1000_r2.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 5.156036458333333,
+          "min": 4.3025,
+          "median": 4.9624500000000005,
+          "p95": 6.564974999999996,
+          "p99": 7.750623999999998,
+          "max": 9.7356
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 5.183092291666667,
+          "min": 4.3521,
+          "median": 4.9818999999999996,
+          "p95": 6.562119999999998,
+          "p99": 7.600987999999998,
+          "max": 9.6356
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.976670833333333,
+          "min": 2.7851,
+          "median": 3.97405,
+          "p95": 5.19062,
+          "p99": 6.522130999999998,
+          "max": 7.1444
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.39786875,
+          "min": 3.0181,
+          "median": 3.3520000000000003,
+          "p95": 3.847095,
+          "p99": 4.236704,
+          "max": 4.8238
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 1000.0,
+          "min": 1000.0,
+          "median": 1000.0,
+          "p95": 1000.0,
+          "p99": 1000.0,
+          "max": 1000.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 16.6667,
+          "min": 16.6667,
+          "median": 16.6667,
+          "p95": 16.6667,
+          "p99": 16.6667,
+          "max": 16.6667
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_B0_N1000_r2_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_B0_N1000_r3",
+      "config": "B0",
+      "agents": 1000,
+      "work": null,
+      "run": 3,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 7.7,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_B0_N1000_r3",
+      "capture": "2026-12-18_023746_smoke_B0_N1000_r3.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 5.102949583333333,
+          "min": 4.2307,
+          "median": 4.8118,
+          "p95": 6.701714999999995,
+          "p99": 8.262965999999995,
+          "max": 10.695
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 5.1264956250000004,
+          "min": 4.1979,
+          "median": 4.84915,
+          "p95": 6.66733,
+          "p99": 8.316769999999998,
+          "max": 12.1507
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.9995514583333334,
+          "min": 2.7989,
+          "median": 3.99575,
+          "p95": 5.436075,
+          "p99": 6.804186999999994,
+          "max": 8.6986
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.3690983333333335,
+          "min": 3.0109,
+          "median": 3.3194999999999997,
+          "p95": 3.823365,
+          "p99": 4.3018719999999995,
+          "max": 5.362
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 1000.0,
+          "min": 1000.0,
+          "median": 1000.0,
+          "p95": 1000.0,
+          "p99": 1000.0,
+          "max": 1000.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 16.6667,
+          "min": 16.6667,
+          "median": 16.6667,
+          "p95": 16.6667,
+          "p99": 16.6667,
+          "max": 16.6667
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_B0_N1000_r3_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_UB_N1000_r3",
+      "config": "UB",
+      "agents": 1000,
+      "work": null,
+      "run": 3,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 6.1,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_UB_N1000_r3 -ini:Engine:[ConsoleVariables]:ub.Enabled=1",
+      "capture": "2026-12-18_023746_smoke_UB_N1000_r3.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 3.5860116666666664,
+          "min": 3.0379,
+          "median": 3.41285,
+          "p95": 5.251225,
+          "p99": 5.707864999999999,
+          "max": 8.8687
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 4.007349791666667,
+          "min": 3.1061,
+          "median": 3.8022,
+          "p95": 5.58705,
+          "p99": 5.985268999999998,
+          "max": 9.3092
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.9512468750000003,
+          "min": 2.7499,
+          "median": 3.84115,
+          "p95": 5.226264999999999,
+          "p99": 5.7492029999999925,
+          "max": 7.4406
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.54045,
+          "min": 3.0783,
+          "median": 3.43965,
+          "p95": 4.2428,
+          "p99": 4.609468,
+          "max": 4.7939
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 553.5041666666667,
+          "min": 68.0,
+          "median": 582.5,
+          "p95": 649.0,
+          "p99": 663.0,
+          "max": 674.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 86.909720625,
+          "min": 16.6667,
+          "median": 83.3333,
+          "p95": 116.6667,
+          "p99": 150.0,
+          "max": 166.6667
+        },
+        "UpdateBudget/UpdateMs": {
+          "n": 480,
+          "mean": 2.0002775,
+          "min": 1.9603,
+          "median": 1.9984,
+          "p95": 2.000925,
+          "p99": 2.017963,
+          "max": 2.5053
+        },
+        "UpdateBudget/MandatoryMs": {
+          "n": 480,
+          "mean": 0.08861020833333333,
+          "min": 0.0465,
+          "median": 0.06705,
+          "p95": 0.1842099999999999,
+          "p99": 0.6077679999999998,
+          "max": 0.7593
+        },
+        "UpdateBudget/MandatoryRuns": {
+          "n": 480,
+          "mean": 16.25625,
+          "min": 12.0,
+          "median": 16.0,
+          "p95": 20.0,
+          "p99": 22.0,
+          "max": 22.0
+        },
+        "UpdateBudget/OverBudget": {
+          "n": 480,
+          "mean": 0.06875,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "UpdateBudget/NearMissed": {
+          "n": 480,
+          "mean": 0.0,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "UpdateBudget/GameThread/RunFrame": {
+          "n": 480,
+          "mean": 2.2183327083333335,
+          "min": 2.0954,
+          "median": 2.17495,
+          "p95": 2.42283,
+          "p99": 2.957724999999999,
+          "max": 3.6606
+        },
+        "UpdateBudget/GameThread/Deadlines": {
+          "n": 480,
+          "mean": 0.05206020833333334,
+          "min": 0.0292,
+          "median": 0.0391,
+          "p95": 0.12376999999999985,
+          "p99": 0.23038199999999992,
+          "max": 0.312
+        },
+        "UpdateBudget/SortMs": {
+          "n": 480,
+          "mean": 0.08661270833333333,
+          "min": 0.0502,
+          "median": 0.058050000000000004,
+          "p95": 0.20443499999999842,
+          "p99": 0.6150939999999981,
+          "max": 1.3776
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_UB_N1000_r3_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_UB_N1000_r4",
+      "config": "UB",
+      "agents": 1000,
+      "work": null,
+      "run": 4,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 6.7,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_UB_N1000_r4 -ini:Engine:[ConsoleVariables]:ub.Enabled=1",
+      "capture": "2026-12-18_023746_smoke_UB_N1000_r4.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 3.4323241666666666,
+          "min": 2.9994,
+          "median": 3.32505,
+          "p95": 4.02253,
+          "p99": 5.492803999999998,
+          "max": 7.0797
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 3.8935775,
+          "min": 3.1286,
+          "median": 3.74045,
+          "p95": 5.161654999999987,
+          "p99": 6.153069999999995,
+          "max": 7.6688
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.8650114583333335,
+          "min": 2.7088,
+          "median": 3.77925,
+          "p95": 5.081804999999998,
+          "p99": 5.9486019999999975,
+          "max": 9.0659
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.4259372916666666,
+          "min": 3.0626,
+          "median": 3.36565,
+          "p95": 3.874535,
+          "p99": 4.2671769999999976,
+          "max": 4.7519
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 599.1708333333333,
+          "min": 16.0,
+          "median": 628.5,
+          "p95": 650.0,
+          "p99": 655.42,
+          "max": 664.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 75.69444604166667,
+          "min": 16.6667,
+          "median": 83.3333,
+          "p95": 100.0,
+          "p99": 103.50000699999966,
+          "max": 116.6667
+        },
+        "UpdateBudget/UpdateMs": {
+          "n": 480,
+          "mean": 1.9989447916666667,
+          "min": 1.9582,
+          "median": 1.9983499999999998,
+          "p95": 2.0001,
+          "p99": 2.02142,
+          "max": 2.1831
+        },
+        "UpdateBudget/MandatoryMs": {
+          "n": 480,
+          "mean": 0.07682833333333333,
+          "min": 0.0463,
+          "median": 0.06365000000000001,
+          "p95": 0.1067,
+          "p99": 0.24404899999999943,
+          "max": 2.1831
+        },
+        "UpdateBudget/MandatoryRuns": {
+          "n": 480,
+          "mean": 16.266666666666666,
+          "min": 12.0,
+          "median": 16.0,
+          "p95": 20.0,
+          "p99": 22.0,
+          "max": 22.0
+        },
+        "UpdateBudget/OverBudget": {
+          "n": 480,
+          "mean": 0.0625,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 1.0,
+          "p99": 1.0,
+          "max": 1.0
+        },
+        "UpdateBudget/NearMissed": {
+          "n": 480,
+          "mean": 0.0,
+          "min": 0.0,
+          "median": 0.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "UpdateBudget/GameThread/RunFrame": {
+          "n": 480,
+          "mean": 2.1793683333333336,
+          "min": 2.1084,
+          "median": 2.1617,
+          "p95": 2.2573499999999997,
+          "p99": 2.4643649999999955,
+          "max": 3.1159
+        },
+        "UpdateBudget/GameThread/Deadlines": {
+          "n": 480,
+          "mean": 0.04361854166666667,
+          "min": 0.0281,
+          "median": 0.03565,
+          "p95": 0.07374499999999996,
+          "p99": 0.20313099999999998,
+          "max": 0.3026
+        },
+        "UpdateBudget/SortMs": {
+          "n": 480,
+          "mean": 0.06644708333333334,
+          "min": 0.0486,
+          "median": 0.05685,
+          "p95": 0.0919249999999997,
+          "p99": 0.2617079999999999,
+          "max": 0.7681
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_UB_N1000_r4_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    },
+    {
+      "name": "2026-12-18_023746_smoke_B0_N1000_r4",
+      "config": "B0",
+      "agents": 1000,
+      "work": null,
+      "run": 4,
+      "priming": false,
+      "exit_code": 0,
+      "wall_seconds": 7.0,
+      "command": "\"D:\\UNREAL PORTFOLIO\\P01_UpdateBudget\\Build\\Windows\\UpdateBudget\\Binaries\\Win64\\UpdateBudget.exe\" -windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 -deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd -UBAgents=1000 -UBSeed=1 -UBWarmup=3.0 -UBCapture=8.0 -UBRunTag=2026-12-18_023746_smoke_B0_N1000_r4",
+      "capture": "2026-12-18_023746_smoke_B0_N1000_r4.csv",
+      "stats": {
+        "GameThreadTime": {
+          "n": 480,
+          "mean": 5.058455208333333,
+          "min": 4.3152,
+          "median": 4.85405,
+          "p95": 6.0875299999999966,
+          "p99": 9.047502,
+          "max": 9.8057
+        },
+        "FrameTime": {
+          "n": 480,
+          "mean": 5.076939374999999,
+          "min": 4.3702,
+          "median": 4.876200000000001,
+          "p95": 6.109539999999983,
+          "p99": 8.81414399999999,
+          "max": 10.3069
+        },
+        "RenderThreadTime": {
+          "n": 480,
+          "mean": 3.8134452083333334,
+          "min": 2.7246,
+          "median": 3.91235,
+          "p95": 4.742019999999999,
+          "p99": 6.8465679999999995,
+          "max": 8.6287
+        },
+        "GPUTime": {
+          "n": 480,
+          "mean": 3.4626129166666666,
+          "min": 3.0582,
+          "median": 3.4161,
+          "p95": 3.953079999999999,
+          "p99": 4.959105999999998,
+          "max": 5.2862
+        },
+        "UpdateBudget/UpdatesRun": {
+          "n": 480,
+          "mean": 1000.0,
+          "min": 1000.0,
+          "median": 1000.0,
+          "p95": 1000.0,
+          "p99": 1000.0,
+          "max": 1000.0
+        },
+        "UpdateBudget/MaxGapMs": {
+          "n": 480,
+          "mean": 16.6667,
+          "min": 16.6667,
+          "median": 16.6667,
+          "p95": 16.6667,
+          "p99": 16.6667,
+          "max": 16.6667
+        }
+      },
+      "finalised": true,
+      "events": {
+        "PSO": 5,
+        "UBBench/BenchEnd": 1
+      },
+      "agents_report": "2026-12-18_023746_smoke_B0_N1000_r4_agents.csv",
+      "log_errors": 0,
+      "log_warnings": 0
+    }
+  ]
+}
