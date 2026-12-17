@@ -2,7 +2,7 @@
 
 > *"This was the problem. This was my investigation. This was my solution. These were my technical decisions. This was how I measured the results."*
 
-**Status (2026-11-20):** Phases 1–3 are done (problem, verified research in `01b`, final architecture v1.0 in `02`). No code exists yet, and no results exist yet.
+**Status (2026-12-18):** all ten phases are done, including the Phase 8 finish (the full matrix with a budget sweep, SC5–SC7) and the Phase 9 fixes. The measured results and the verdict for every success criterion are in the [README](../README.md) and in [09](09_Testing_And_Benchmarks.md). The sections below are the plan written in Phase 1; where the result differs from the plan (for example, no demo video was recorded), the README says so.
 
 ---
 

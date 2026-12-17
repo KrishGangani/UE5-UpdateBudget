@@ -424,7 +424,7 @@
    - Assuming tests run in Shipping (they're compiled out).
    - Putting `Quit` in a separate `-ExecCmds` entry: it must be inside the same `Automation` command so it waits for the tests.
 7. **Example.** `IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMyTest, "Game.Math.Add", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter) bool FMyTest::RunTest(const FString&) { TestEqual(TEXT("1+1"), 1 + 1, 2); return true; }`
-8. **In this project.** Eight tests under `UpdateBudget.Scheduler.*` (05 T3), run headless by `Tools\run_tests.bat` through the job queue.
+8. **In this project.** 40 tests: 16 under `UpdateBudget.Scheduler.*` (05 T3, T3b), plus the lifetime, significance, cost, Blueprint and baseline suites (05 T1), run headless by `Tools\run_tests.bat` through the job queue.
 
 ## 24. Sorting and numeric safety in the scheduler
 

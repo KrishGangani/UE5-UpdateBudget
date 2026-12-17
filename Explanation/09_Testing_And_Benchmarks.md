@@ -550,6 +550,8 @@ UE5-TestTrust (another project of this portfolio, a mutation-testing tool for UE
 
 ## Phase 7 · audit, and Phase 8 · results (2026-11-21, owner's fast track)
 
+> **Superseded on 2026-12-17/18** by [Phase 8 finish and Phase 9 fixes](#phase-8-finish-and-phase-9-fixes-2026-12-1718) below: the full matrix replaced these numbers, and every item in the Phase 9 list was fixed. Kept as the record of what the fast track measured.
+
 **Phase 7 audit.** `code-review` (medium) on the Phase 7 code: 3 important findings, all in `check_stability.py` (drift compared across modes, mode switches not enforced, an empty batch passing), fixed; of 12 nits, the real ones were fixed: a direct double-update counter (`UpdateBudget/RepeatUpdates`, 05 P6a), the time-dilation test now checks the `DeltaSeconds` each update receives, `ManyClients` asserts its premise, and the director reports a switch that didn't apply as an error. A `simplify` pass ran; its findings (shared staleness helpers between the two analysis scripts, one `MakeClients`, a named switch interval) were **not applied**, by the owner's fast-track decision. **P7-c's "no double update" rests on `UpdatesRun <= Clients`**, which can't see a double update in a budgeted frame with deferred clients; the direct counter came afterwards and is 0 in every run of the Phase 8 batch below.
 
 **The final build and tests:** job `20261121_100119_321487`: editor and game built with **0 errors and 0 warnings**, **35 / 35 tests passed**, packaged.
@@ -586,3 +588,149 @@ Not done by the owner's fast-track decision: the full matrix, the budget sweep, 
 - A switch period shorter than a frame makes the director and `check_stability.py` disagree on the switch count.
 
 ---
+
+## Phase 8 finish and Phase 9 fixes (2026-12-17/18)
+
+The owner asked for every remaining fix, test and measurement. Everything below ran through the machine's UE job queue, one job at a time; benchmarks pinned to the performance cores; packaged Development for every headline number.
+
+### Phase 9 findings: fixed and tested
+
+| Finding (09 Phase 9 list) | Fix | Test that proves it |
+|---|---|---|
+| A skipped registry entry counted as a free 0 ms update (in `Runs` and in the cost prediction) | `FRunClient` returns `TOptional<double>`; no value = `Skipped`, outside `Runs`, `Deferred` and the prediction; `MandatoryRuns` counted where runs happen (05 P1) | `Scheduler.SkippedIsNotAnUpdate`: exact counts and prediction 0.4375 |
+| Budgeted clients kept updating under `playersonly` | The tick type reaches `RunFrame`; `RunClient` applies the engine's viewports-only rule (05 P4, P6f; `Actor.h:4887–4888`) | `Lifetime.PlayersOnly`: both modes, a normal and a `bTickInEditor` client, `{2,5}` → `{3,6}` |
+| `check_stability.py`'s `UpdatesRun <= Clients` check could fail a native wave run | The direct `RepeatUpdates` counter decides; the count check only for captures without it (05 M6) | Every run of the matrix: 0 repeat updates, 0 false failures |
+| `RepeatUpdates` counted a client that ticks while paused | Compare engine frames (`GFrameCounter`), not world times (05 P5, P6a) | `Lifetime.TickWhenPausedIsNotARepeat`: 0 repeats over 6 paused updates, exactly 2 for two real double updates |
+| A switch period shorter than a frame made the director and the analysis disagree | One switch per frame; an Error (failing the run) when the schedule falls behind; `switches=` in the report, compared by `check_stability.py` (05 G3, M6) | Code review; the error path needs a sub-frame period and was not run |
+
+Also done: the editor-only tests moved into a new Editor module, `UpdateBudgetCoreEditorTests` (the owner's Phase 6 decision, 05 A6b); the runtime module now links no editor module.
+
+**Manual code review of the changed code** (no review tools, by the owner's rule). Weaknesses found and kept, with reasons:
+- `RunClient` reads `bViewportsOnlyFrame`, a member set by `RunFrame`, because `FRunClient` takes only an index. A parameter would be cleaner, but it would widen the policy's interface for one debugging command.
+- Under `playersonly` the loop visits every client each frame (all skipped, nothing spent): O(N) per frame while frozen, like the native tick manager's own walk. Acceptable for a debugging state.
+- `LastUpdateFrame` adds 8 bytes per component, on top of `LastUpdateTime`; the two could share one stamp, at the cost of a less obvious contract.
+- `SortMs` and the set-up time each add two clock reads (per frame and per world): not measurable against the run-to-run spread.
+- The director's switch-behind error path is reviewed but not exercised by a run.
+- `check_behaviour.py` compares the **first** alert episode only (two doubles per agent): later episodes aren't checked.
+
+### Builds and tests
+
+| Job | What | Result |
+|---|---|---|
+| `20261217_232607_b9a4fc` | Build editor + game, all tests (first build of the fixes) | 0 errors, 0 compiler warnings; 40 / 40 tests passed |
+| `20261217_233003_7d1528` | Build, all tests, SC7 summary, package Development (the build the matrix ran on) | ok; 40 / 40; SC7 summary `2026-12-17_233042_sc7_editorcost.md` |
+| `20261218_023553_c68820` | Build editor + game with the editor test module, all tests, SC7 summary, package Development, uncooked smoke (`Tools\smoke_game.bat`) | ok; 0 errors, 0 compiler warnings (the new module compiled and linked); **40 / 40 tests passed** (`TEST COMPLETE. EXIT CODE: 0`); SC7 summary `2026-12-18_023643_sc7_editorcost.md`; smoke: map loaded, 0 errors, the only 21 warnings are the engine's own editor-UI factory messages |
+| `20261218_023746_f661ec` | **Packaged smoke**, batch `2026-12-18_023746_smoke`: B0 and UB at N = 1,000, 4 runs + priming, 8 s captures, on the final package | ok; 0 log errors; stability and SC1–SC3 checks PASS. A check, not evidence |
+
+The matrix ran on the package of `20261217_233003_7d1528`. The final package (`20261218_023553_c68820`) differs only by the editor-test move: in a packaged game that removes one test class and leaves an export macro that is empty in monolithic builds, so no measured code path changed. The real-time and drill-down batches ran on the final package.
+
+### The matrix: batch `2026-12-17_233209_p8matrix`
+
+Queue job `20261217_233209_4731f2`, 3.0 hours, 325 runs, **0 failed**. Nine configurations × N = 100 / 1,000 / 2,000 / 4,000 × **9 interleaved runs** (the smallest multiple of 9 that is at least 4) + one priming run; fixed 60 Hz step, 10 s warm-up, 60 s capture. **Budgets:** 0 ms (only the mandatory updates: the least UB can spend and keep its staleness bound, so it answers whether *any* budget beats B2/B3), 0.5 ms, 1 ms and 4 ms (half and double the default, the sweep 02 §7 planned), and the default 2 ms. Chosen before the batch ran, not afterwards. Full tables: [analysis](../Benchmarks/Summaries/2026-12-17_233209_p8matrix_analysis.md).
+
+**N = 4,000** (median [min–max] across 9 runs; updates and worst gap make the time comparable):
+
+| Config | GameThreadTime median (ms) | p95 (ms) | p99 (ms) | Updates per frame | Worst gap max (ms) |
+|---|---|---|---|---|---|
+| B0 native | 16.977 [16.901–17.163] | 18.692 | 19.912 | 4,000 | 16.7 |
+| B1 batched | 15.398 [15.262–15.545] | 16.867 | 17.792 | 4,000 | 16.7 |
+| B2 distance bands | 3.113 [2.949–3.397] | 4.108 | 11.985 | 209 | 600 |
+| B3 Significance Manager | 3.328 [3.188–3.653] | 4.355 | 12.235 | 209 | 600 |
+| UB 0 ms | **2.378** [2.273–2.506] | 3.288 | 10.385 | 115 | 483 |
+| UB 0.5 ms | 2.655 [2.373–2.774] | 3.480 | 4.344 | 153 | 483 |
+| UB 1 ms | 2.917 [2.748–2.924] | 3.466 | **3.714** | **230** | 483 |
+| UB 2 ms (default) | 3.934 [3.851–3.966] | 4.546 | 4.799 | 491 | 300 |
+| UB 4 ms | 6.036 [6.018–6.059] | 6.390 | 6.578 | 1,040 | 167 |
+
+**What it shows:**
+- **SC4 is met, but not at the default budget.** At N = 4,000, UB at 0, 0.5 and 1 ms is below the best baseline (B2) on median *and* p95 with non-overlapping ranges; at N = 2,000 only 0 ms is. At 2 and 4 ms it is not, at any N.
+- **At 1 ms, UB beats B2 on every axis at once at N = 4,000:** less game-thread time (2.92 against 3.11 ms median, 3.47 against 4.11 ms p95), **more** updates (230 against 209 per frame), a smaller worst staleness (483 against 600 ms), and a p99 of 3.7 against 12.0 ms. B2/B3's p99 is the cooldown alignment H4 found in S3: many agents whose intervals end on the same frame.
+- **0 ms is the cheapest, but not free of spikes:** it does fewer updates than B2 (115 against 209) and its p99 (10.4 ms) shows the same alignment, because with no optional work every client runs exactly when its deadline falls due. A budget above the mandatory floor spreads that work: the p99 drops to 4.3 ms at 0.5 ms and 3.7 ms at 1 ms.
+- **Root cause of the default's loss:** the budget is a target, not only a cap (02 §12 item 9). At 2 ms UB spends its whole budget on purpose and updates 491 agents per frame, 2.3× B2's work, which buys a worst staleness of 300 against 600 ms. That is a different trade-off, not a slower scheduler: the scheduler's own cost (`RunFrame` minus `UpdateMs`) is 0.51–0.60 ms per frame at N = 4,000 at every budget (11).
+- **The default was not changed** after seeing this (11): the data is reported per budget.
+- At N = 1,000, UB at 0 ms (1.62 ms) and 0.5 ms (2.03 ms, with 135 updates against B2's 130) are below B2 (2.09 ms); SC4 only asks about N ≥ 2,000.
+
+**SC5 (N = 100):** B0 1.521 [1.434–1.662] ms, UB 1.493 [1.481–1.536] ms: UB − B0 = **−0.028 ms** (limit +0.10 ms). **PASS.**
+
+**SC1–SC3 on every UB run of the matrix** (180 runs, [UB check](../Benchmarks/Summaries/2026-12-17_233209_p8matrix_ub_check.md)):
+- SC1: **PASS in every run at 1, 2 and 4 ms** (where the budget binds, the p95 of `UpdateMs` is at most 1.09 × the budget), and at 0.5 ms for N ≤ 1,000. **At 0.5 ms and N ≥ 2,000 it fails in 16 of 18 runs** (p95 0.50–0.64 ms at N = 2,000, 1.11–1.34 ms at N = 4,000): the mandatory updates alone already reach that. At 0 ms, where only they run, their p95 is 0.71–0.90 ms at N = 2,000 and 0.97–1.08 ms at N = 4,000. At N = 4,000 about 90 % of the 0.5 ms frames are over budget and marked *forced*; at N = 2,000 most over-budget frames are *soft* (a mandatory burst plus the last optional update). That is the designed behaviour (correctness before the budget, 02 §12 item 2), and it shows the smallest useful budget for this workload is about the mandatory floor. At 0 ms SC1 doesn't apply.
+- SC2: **0 staleness violations** (frames and agents) in all 180 runs; worst gap 483 ms against the 516.7 ms bound.
+- SC3: **100 %** of frames with no near client missed, in every run.
+
+**Stability** ([check](../Benchmarks/Summaries/2026-12-17_233209_p8matrix_stability.md)): **0 repeat updates in all 324 measured runs**; every B0, B1 and UB run passes. The 54 B2/B3 runs at N ≥ 1,000 "fail" only the staleness bound, which belongs to UB's settings: their far interval isn't bounded (worst gap 600 ms, 917 ms at N = 2,000).
+
+### SC6: behaviour stays correct ([check](../Benchmarks/Summaries/2026-12-17_233209_p8matrix_behaviour.md))
+
+Method (05 M7, thresholds fixed in 01 §6.4 before the run): every agent at the end of the run against the batch's first B0 run at the same N. With the fixed step, B0 is the exact every-frame behaviour; the other 8 B0 runs at each N agree with it to 0.00 cm (checked by the script). **Tolerance** = patrol speed (300 cm × 0.5 rad/s = 150 cm/s, from the report header) × (0.5 s + 1/60 s) = **77.5 cm**.
+
+| Configs (N = 100–4,000) | Worst position error | Worst patrol-time drift | First alerts late (episodes ≥ the bound) | Impossible alerts (extra / early) | SC6 |
+|---|---|---|---|---|---|
+| UB at every budget | 69.84 cm (0 ms and 0.5 ms; 62.4 cm at 1 ms, 35.0 cm at 2 ms) | 0.002 ms | 0 | 0 / 0 | **PASS** |
+| B1 | 0.00 cm | 0 | 0 | 0 / 0 | (identical to B0) |
+| B2, B3 | 82.24 cm at N = 4,000 (79.76 at 2,000; 72.32 at 1,000) | 0.004 ms | 0 | 0 / 0 | over UB's tolerance at N ≥ 2,000 (no bound) |
+
+Alert delays: worst 233 ms (UB 0 / 0.5 ms), always below the 516.7 ms bound; at the default budget at most 17 ms. Short episodes (shorter than the bound in the reference) missed between two updates (median per run): at most 9 (0 ms, N = 4,000), 7 at 1 ms, 0 at 2 and 4 ms; B2/B3 miss 1–2. That is sampling, not a wrong decision.
+
+### SC7: editor and spawn cost (editor numbers)
+
+Thresholds fixed before the first official run (01 §6.4). Final run, job `20261218_023553_c68820`, [summary](../Benchmarks/Summaries/2026-12-18_023643_sc7_editorcost.md):
+
+| | Native mode | Budgeted mode |
+|---|---|---|
+| Spawn per agent with the system, median [min–max] over 30 rounds | 12.746 [9.890–17.212] µs | 12.700 [11.328–18.110] µs |
+| The control (same actor, plain component), median [min–max] | 12.135 [9.627–18.846] µs | 12.323 [10.706–15.504] µs |
+| **Added by the system** (SC7a, ≤ 1.0 µs) | **+0.611 µs: PASS** | **+0.377 µs: PASS** |
+| Registry `Unregister` + `Register` pair | 74.8 ns | 71.6 ns |
+
+The first official run (job `20261217_233003_7d1528`, [summary](../Benchmarks/Summaries/2026-12-17_233042_sc7_editorcost.md)) gave +0.231 and +0.382 µs. The two runs differ by about 0.4 µs, while the per-round ranges are several µs wide: the added cost is below the threshold in both, but it is not measured more precisely than "a fraction of a µs". A 4,000-agent wave pays at most about 2.4 ms for it, once.
+
+**SC7b (PIE start):** 10 measured PIE starts (plus one warm-up): median 34.0 ms [30.9–40.4], spread 9.5 ms; the subsystem's own set-up in each PIE world: median 6.5 µs, max 19.4 µs (0.06 % of a start). **PASS**: far below the spread. First run: spread 6.4 ms, set-up max 9.9 µs, PASS.
+
+### Real-time confirmation: batch `2026-12-18_023940_p8realtime`
+
+Queue job `20261218_023940_41b51b`: B2, B3, UB 0 ms, UB 1 ms, UB (2 ms) at N = 4,000, **no fixed step, no frame cap** (`--realtime`), 5 interleaved runs + priming, pinned ([analysis](../Benchmarks/Summaries/2026-12-18_023940_p8realtime_analysis.md)).
+
+| Config | GameThreadTime median (ms) | p95 | p99 | FrameTime median | Updates per frame | Worst gap max (ms) |
+|---|---|---|---|---|---|---|
+| B2 | 2.685 [2.485–2.709] | 3.480 | 6.517 | 4.989 | 90 | 844 |
+| B3 | 2.681 [2.652–2.761] | 3.523 | 6.944 | 5.064 | 91 | 609 |
+| UB 0 ms | **2.175** [2.040–2.199] | **2.963** | 5.464 | 4.941 | 31 | 509 |
+| UB 1 ms | 2.978 [2.881–3.006] | 3.516 | **3.770** | 5.050 | 240 | 283 |
+| UB 2 ms | 3.946 [3.937–3.955] | 4.575 | 4.835 | 5.030 | 486 | 189 |
+
+- **UB at 0 ms holds its SC4 result under real deltas** (median and p95 below B2/B3, ranges apart).
+- **UB at 1 ms does not**: its median is 0.3 ms above B2/B3. Root cause: uncapped, the game runs at about 200 frames per second instead of 60. B2/B3's intervals are in **seconds**, so they do fewer updates per frame as the frame rate rises (90 instead of 209); UB's budget is in **ms per frame**, so it keeps doing about 240 updates per frame, which, at nearly the same frame time, is about 2.6× B2's updates per second. A per-frame budget at a high frame rate buys freshness (worst gap 283 against 609–844 ms), not time. A game that wants the same work per second at any frame rate would scale `ub.BudgetMs` with the frame time; not built (12).
+- SC1–SC3 hold in every UB run of the batch, and there are 0 repeat updates.
+
+### Insights drill-down: batch `2026-12-18_031405_p8insights` (where the time goes, not evidence)
+
+Run job `20261218_031405_89bc07` (`run_bench.py --insights`: B2 and UB at 1 ms, N = 4,000, 2 runs each, 20 s capture, `-trace=cpu,frame,bookmark` with named events); export job `20261218_031945_9c1f10` (`Tools\insights_export.py`, Unreal Insights headless, game-thread timer statistics). [Summary](../Benchmarks/Summaries/2026-12-18_031405_p8insights_insights.md). Averaged over the whole traced run, so start-up appears too; read it as a breakdown, not as a result.
+
+| Exclusive game-thread time per frame | B2 | UB 1 ms |
+|---|---|---|
+| The agents' own work | `Brain` 0.99 ms (265 calls per frame) | inside `RunFrame` (the budget is 1 ms) |
+| Deciding who updates | `UUBBaselineDriverSubsystem` 0.47 ms (a distance and a band for all 4,000 agents, every frame) | `Deadlines` 0.22 ms + the sort and selection inside `RunFrame` |
+| The engine's tick bookkeeping | `Schedule cooldowns` 0.19 ms, `Queue Ticks` 0.07 ms, task dispatch about 0.19 ms (`ProcessUntilTasksComplete`, `FTickFunctionTask`, `ExecuteTick`) | almost none: one tick function (`RunFrame` 1.16 ms exclusive covers the updates, the sort and the selection) |
+
+**What it shows:** B2 pays about 0.9 ms per frame to *decide and schedule* (its per-frame distance pass plus the engine's interval bookkeeping for 4,000 tick functions), on top of the agents' work. UB replaces that with one tick function, one deadline pass and one sort (about 0.5 ms at N = 4,000, the same figure as the CSV stats in 11). That is where the saving comes from: not from cheaper agent work.
+
+**Tracing changes what it measures:** the CSV game-thread medians of these traced runs are B2 3.74 / 3.48 ms (0.4–0.6 ms above its untraced matrix median, 3.11 ms) and UB 1 ms 3.00 / 2.85 ms (within 0.1 ms of 2.92 ms). A likely reason: each of B2's ~265 component ticks per frame records its own named-event scopes, while UB's updates run inside one scope. So headline numbers stay untraced (08 §7).
+
+**Every traced packaged run ends with exit code 777003**, after the capture, the run report and the log file are all complete (`Log file closed` is the last line). The engine defines 777003 as `CrashReporterCrashed` (`GenericPlatformCrashContext.h:45`): the crash-reporting thread hit an exception during shutdown and terminated the process (`WindowsPlatformCrashContext.cpp:1345`). A probe (job `20261218_031822_6476b8`, N = 100, 3 s runs) isolated it: no trace → 0, `-statnamedevents` alone → 0, `-trace=... -tracefile=...` alone → 777003. It is an engine shutdown behaviour of file tracing in this packaged build, not project code; `run_bench.py` still flags such runs (it never treats a crash code as success), and the drill-down uses only data written before the exit.
+
+### Success criteria: final verdict
+
+| Criterion | Verdict | Evidence |
+|---|---|---|
+| SC1 budget adherence | **PASS** at every budget at or above the mandatory floor (1, 2, 4 ms: every run, every N); **fails at 0.5 ms for N ≥ 2,000**, where the mandatory updates alone exceed 0.5 ms (forced overruns, by design) | matrix UB check |
+| SC2 no starvation | **PASS**: 0 violations in all 180 UB runs of the matrix, the real-time batch and the smoke batch | matrix, realtime, smoke |
+| SC3 relevance first | **PASS**: 100 % in every UB run | same |
+| SC4 real improvement | **PASS at 0 ms (N = 2,000 and 4,000), and at 0.5 and 1 ms (N = 4,000); not met at the default 2 ms or at 4 ms.** Under real deltas it holds at 0 ms, not at 1 ms | matrix, realtime |
+| SC5 low overhead at N = 100 | **PASS**: −0.028 ms against B0 | matrix |
+| SC6 behaviour stays correct | **PASS** at every budget and N: worst 69.8 cm against 77.5 cm, drift ≤ 0.002 ms, 0 late alerts | matrix behaviour check |
+| SC7 editor and spawn cost | **PASS** (editor numbers): +0.38 to +0.61 µs per spawn, set-up 6.5 µs against a 9.5 ms PIE-start spread | SC7 summaries |
+
+**What remains impossible or not done, with evidence:**
+- **The Test configuration**: the launcher engine refuses it (Phase 4, F-3a); headline numbers stay packaged Development.
+- **The demo video**: not recorded (owner's decision in Phase 10); the debug view exists (08 §4).
+- **The switch-behind error path** is reviewed, not exercised by a run (it needs a sub-frame switch period).

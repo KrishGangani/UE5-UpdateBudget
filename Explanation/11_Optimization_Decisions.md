@@ -1,10 +1,33 @@
 # 11 · Optimization Decisions: UpdateBudget
 
-**Status:** filled in **Phase 8**, with data. Candidates noticed while implementing are recorded below, with their evidence, and are applied only after Phase 8 measures them.
+**Status:** decided in the Phase 8 finish (2026-12-17) with the data of the full matrix, batch `2026-12-17_233209_p8matrix` (9 configurations × N = 100 / 1,000 / 2,000 / 4,000 × 9 interleaved runs, packaged Development, pinned; [analysis](../Benchmarks/Summaries/2026-12-17_233209_p8matrix_analysis.md)). Every candidate below is listed with the measurement that decided it.
 
-**Will contain:** Every optimisation considered: the measurement that motivated it, the change, the before/after numbers, and what was rejected.
+## Where UB's game-thread time goes (N = 4,000, medians of 9 runs per configuration)
 
-## Candidates recorded during implementation (not applied; Phase 8 decides with data)
+| UB budget | GameThreadTime | `RunFrame` (the whole budgeted path) | `UpdateMs` (the updates) | Scheduler's own cost (`RunFrame` − `UpdateMs`) | of which `SortMs` | of which `Deadlines` | Rest (timer reads, loop) |
+|---|---|---|---|---|---|---|---|
+| 0 ms | 2.378 | 1.028 | 0.490 | 0.538 | 0.308 | 0.173 | 0.057 |
+| 1 ms | 2.917 | 1.548 | 0.998 | 0.550 | 0.315 | 0.177 | 0.058 |
+| 2 ms (default) | 3.934 | 2.550 | 1.998 | 0.552 | 0.288 | 0.173 | 0.091 |
+| 4 ms | 6.036 | 4.505 | 3.998 | 0.507 | 0.231 | 0.156 | 0.120 |
+
+- **The scheduler's own cost is about 0.5–0.55 ms per frame at N = 4,000, whatever the budget**: it is O(N) work on every client every frame, not per update. At N = 1,000 it is about 0.14–0.18 ms, at N = 100 about 0.02 ms.
+- **The sort is the largest part** (0.23–0.32 ms), then the significance loop (0.16–0.18 ms).
+- The rest of the game thread (about 1.35–1.55 ms) is the same engine work every configuration pays (world tick, movement of 4,000 transforms, the CSV profiler, the camera); B2's 3.11 ms includes it too.
+
+## Decisions
+
+| Candidate | Measured ceiling | Decision, and why |
+|---|---|---|
+| **Seed the sort with last frame's order** | `SortMs` 0.29 ms at N = 4,000 (the whole sort, so no change to it can save more) | **Not applied in v1.** The best a 2× faster sort could save is about 0.15 ms per frame at N = 4,000 (4% of UB's game-thread time at the default budget). Applying it now would mean re-running the whole 3-hour matrix so that every compared number still comes from one build; SC4 doesn't depend on it (it passes at 0–1 ms budgets with the current sort). It stays the first optimisation for the next version, with this ceiling as its target |
+| A partial sort or heap (only the clients that can fit) | Same ceiling as above | Not applied, for the same reason. It changes more code than the seeded sort and would be measured after it |
+| **Cache each owner's root component** for the significance loop | `Deadlines` 0.17 ms at N = 4,000 | **Not applied.** At most 0.17 ms per frame, likely less (the loop also computes distance and view). A third parallel registry array is not worth that before the sort |
+| One timer read per update instead of two | Inside the 0.06–0.12 ms "rest" at N = 4,000 | **Rejected.** The whole rest of the scheduler's cost is at most about 0.1 ms, and sharing reads would count the policy's bookkeeping as client cost |
+| A binary search for the mandatory prefix; sorting (deadline, index) pairs; `Algo::IsSorted` before sorting; raw pointers in the significance loop; distance before view | Each inside `SortMs` or `Deadlines` above, and each estimated at µs per frame | **Rejected**: too small to measure against the run-to-run spread (UB's medians vary by 0.1–0.4 ms between runs) |
+| Cache the Blueprint event's `UFunction*` | Only Blueprint clients pay it (09 S8); no Blueprint client in the benchmark | **Not applied**, as recorded in S8: worth it only if Blueprint clients run at scale |
+| **Change the default budget** from 2 ms to 1 ms | At N = 4,000, UB at 1 ms: 2.917 ms game thread, 230 updates per frame, worst gap 483 ms; B2: 3.113 ms, 209 updates, worst gap 600 ms (09 Phase 8 finish) | **Not changed.** The default was fixed in Phase 3 (02 §7); picking a new default from the same data that then "proves" it would be reframing (01 §6.4). The data is reported per budget instead, and the recommendation for this workload is written down: about 1 ms does more updates than B2/B3, keeps every agent fresher, and costs less game-thread time at N = 4,000. A game picks its budget per platform (12) |
+
+## Candidates recorded during implementation (the evidence they had before Phase 8)
 
 | Candidate | Evidence so far | Why it waits |
 |---|---|---|

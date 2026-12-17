@@ -24,7 +24,7 @@ Section ids use one letter per part: **A** project and build files, **P** the pl
 | G3 | `UBBenchmarkSubsystem` | The benchmark director |
 | G4 | `UBBaselineBands.h`, `UBBaselineDriverSubsystem` | The baselines B2 and B3 |
 | T1–T8 (and T3b) | `Private\Tests\*` in the plugin and game modules, and the editor test module (A6b) | The 40 automation tests (38 checks and 2 SC7 measurements) |
-| M1–M9 | `Tools\*.py` | Running batches, computing statistics, and the SC4–SC7 checks |
+| M1–M10 | `Tools\*.py` | Running batches, computing statistics, the SC4–SC7 checks, and the Insights drill-down |
 
 **Old ids → new ids.** 09 and older commits refer to the step-by-step ids. They map as follows: A1–A8 → A1–A8; B1, B2, F3, H3, I1 → P5; B3, F4, G4, H1, H2, H4, I2 → P6; B4 → G1; B5 → G2; B6, D3 → G3; C1 → M2; C2, E5 → M3; D1 → G4; D2 → A1, A3; E1, E2, F2, G3 → P1; E3 → T3; E4 → A8; E6 → M4; F1 → P4; F5, I3 → T2 (and A6); F6, H5 → T4; G1 → P2; G2 → P3; G5 → M3, M5; G6 → T5; I4 → T6.
 
@@ -680,7 +680,7 @@ Until Phase 6 the bands were constants in the driver that matched UpdateBudget's
 
 ### T1. How the tests are built and run, and `UpdateBudgetTestFlags.h`
 
-Every test is an automation test, run headless in the editor by `Tools\run_tests.bat` through the job queue (A8). **35 tests** in five suites: `Scheduler` (15), `Lifetime` (11), `Significance` (6), `Blueprint` (1, editor only) and `Baselines` (2, in the game module). 09 (Phase 7) lists every test with what it proves and what it doesn't.
+Every test is an automation test, run headless in the editor by `Tools\run_tests.bat` through the job queue (A8). **40 tests** in six suites (since the finish): `Scheduler` (16), `Lifetime` (13), `Significance` (6), `Cost` (2: `SpawnAndRegister` in the runtime module, `PIEStart` in the editor test module), `Blueprint` (1, editor test module) and `Baselines` (2, in the game module). 09 (Phase 7) lists every test with what it proves and what it doesn't.
 
 | Part | Why |
 |---|---|
@@ -717,7 +717,7 @@ Every test is an automation test, run headless in the editor by `Tools\run_tests
 | `DeadlineAtNextFrameIsOptional`, `ExactFitStillRuns`, `ExactlyOnBudgetIsNotOverBudget` (added in S7, written by UE5-TestTrust) | Three boundaries no earlier test sat on, each found by a surviving mutant in UE5-TestTrust's mutation campaign on this file (09, S7). **A deadline exactly at the next frame time is optional** (the strict `<` of P1: it can still run on time next frame); with a zero budget it doesn't run. **An update that exactly fills the remaining budget still runs** (0.25 + 0.25 = 0.5 ms; the cut-off is `>`, not `>=`). **Spending exactly the budget is not over budget.** Their inputs are binary fractions (0.25, 0.5), so each boundary is hit exactly, without rounding. Each was reviewed against the intended behaviour before merging: all three test documented design rules, not implementation accidents |
 | `NoStarvation` | **The guarantee itself, under real overload**, simulated: 200 clients (max staleness 0 s, 0.1 s and 0.5 s) for 600 fixed 60 Hz frames.<br>**The overload:** a 0.3 ms budget at 0.01 ms per update. The 20 near clients take 0.2 ms, leaving room for 10 optional updates per frame against a demand of about 16.7 (80/6 + 100/30). The code review found that the first version (0.5 ms) never actually overloaded, so the test now **asserts that mid/far clients were forced to run**.<br>**The checks:** no client ever waits longer than its max staleness, or one frame when that is shorter; every client is updated; near clients run every frame; and every frame that ran optional work stayed inside the budget.<br>**Why the bound holds:** a client becomes mandatory on the first frame where waiting would make it late. On the previous frame it was not yet due, so it always runs at or before its deadline |
 
-### T3b. `Private/Tests/UpdateBudgetSchedulerInvariantTests.cpp`: the policy's invariants (4 tests, Phase 7)
+### T3b. `Private/Tests/UpdateBudgetSchedulerInvariantTests.cpp`: the policy's invariants (4 tests, Phase 7; `SkippedIsNotAnUpdate` in the finish)
 
 | Part | What it proves |
 |---|---|
@@ -728,7 +728,7 @@ Every test is an automation test, run headless in the editor by `Tools\run_tests
 | `SkippedIsNotAnUpdate` (finish, Phase 9 finding) | Four clients, two due (mandatory) and two optional; the `RunClient` lambda (declared `-> TOptional<double>`) returns no value for one of each. `Runs` 2, `MandatoryRuns` 1, `Skipped` 2, `Deferred` 0, `SpentMs` 0.5, `MandatoryMs` 0.25; with α = 0.5 from 1.0 the prediction is exactly 0.4375 after the two real 0.25 ms updates. Had the skips counted as free updates, it would have fallen further |
 | `RandomFrameInvariants` | **A property test**: 2,000 random frames from `FRandomStream(20261121)` (reproducible), 0–48 clients, deadlines on a 0.05 s grid so ties are common, categories 0–3 against 3 predictions, costs from −0.02 to 0.1 ms, budgets 0–0.6 ms. The test keeps its own reference (EDF order with the index tie-break, and the due prefix) and checks, every frame: the run order is a prefix of it; every due client ran and `MandatoryRuns` counts them; no optional client started when its category's prediction (read inside the callback, before the update teaches it) didn't fit; the loop stopped only when the next client didn't fit; `Runs + Deferred = N`; `SpentMs` and `MandatoryMs` equal the sums of the non-negative costs; `bOverBudget` equals `SpentMs > BudgetMs`. Broken frames are counted and the first is reported, instead of one failure line per assertion |
 
-### T4. `Private/Tests/UpdateBudgetLifetimeTests.cpp`: real components in a real world (8 tests, S5; two more in S7)
+### T4. `Private/Tests/UpdateBudgetLifetimeTests.cpp`: real components in a real world (13 tests: 8 from S5, five added later, the last two, `PlayersOnly` and `TickWhenPausedIsNotARepeat`, in the finish)
 
 | Part | What it proves |
 |---|---|
@@ -852,7 +852,7 @@ Every test is an automation test, run headless in the editor by `Tools\run_tests
 | `run_bench.py` `CONFIGS["UB"] = "-ini:Engine:[ConsoleVariables]:ub.Enabled=1"` | The budgeted configuration, added now that its code exists (the rule above). Set through the ini system because the mode is read at begin play (06 §26); S5-d verified the route. The budget comes from the settings: 2.0 ms |
 | `CONFIGS["UB-0ms"]`, `["UB-0.5ms"]`, `["UB-1ms"]`, `["UB-4ms"]` (finish, the Phase 8 budget sweep) | UB plus `-ini:Engine:[ConsoleVariables]:ub.BudgetMs=<b>`, the same mechanism as `ub.Enabled`: the ini override parser walks every token of the command line and applies each `-ini:` one (`ConfigCacheIni.cpp:2344–2348`), so two overrides in one run both apply. `ub.BudgetMs` is read every frame (P6), so this fixes it for the whole run. **Why these budgets** (09 Phase 8 finish): 1 and 4 ms are half and double the default, the sweep 02 §7 planned; **0 ms** is the floor, only the mandatory updates, so it is the least UB can spend while keeping its staleness guarantee and answers whether *any* budget beats B2/B3; 0.5 ms sits between 0 and 1. `UB` stays the name of the default 2 ms configuration, so older batches keep their meaning |
 | `--realtime` and `FIXED_STEP_ARGS` (finish) | Drops `-deterministic -FPS=60` from the command line for the **uncapped confirmation run** 01 §7 planned: real frame deltas, no frame cap (`t.MaxFPS` defaults to 0, `UnrealEngine.cpp:12137`), VSync still off. Each run's exact command is in the manifest |
-| `--insights` and `NO_TRACE_ARG` (finish) | Replaces `-traceautostart=0` with `-trace=cpu,frame,bookmark -tracefile="Raw\<run>.utrace" -statnamedevents` (`TraceAuxiliary.cpp:1952`, `:1987`; `LaunchEngineLoop.cpp:1759`), so every run of the batch leaves an Unreal Insights trace with this project's cycle-stat scopes in it. **A drill-down, never a headline number**: tracing and named events cost time themselves (08 §7) |
+| `--insights` and `NO_TRACE_ARG` (finish) | Replaces `-traceautostart=0` with `-trace=cpu,frame,bookmark -tracefile="Raw\<run>.utrace" -statnamedevents` (`TraceAuxiliary.cpp:1952`, `:1987`; `LaunchEngineLoop.cpp:1759`), so every run of the batch leaves an Unreal Insights trace with this project's cycle-stat scopes in it. **A drill-down, never a headline number**: tracing and named events cost time themselves (08 §7) **Every traced packaged run exits with 777003** (`CrashReporterCrashed`, `GenericPlatformCrashContext.h:45`) after its log is closed: the engine's crash-reporting thread fails during shutdown when a trace file is being written (a probe isolated `-trace=… -tracefile=…` as the cause; 09 Phase 8 finish). The rule above still flags those runs, on purpose: the script never decides which crash codes are harmless. The drill-down uses only files written before the exit |
 | `CONFIGS["UBSW"]` (Phase 7) | UB plus `-UBSwitchEvery=10`: the live-switch stability run (09 P7-c). A configuration of its own, so the batch names it and its captures are never mistaken for plain UB runs |
 | `SUMMARY_COLUMNS` gains `UpdateMs`, `MandatoryMs`, `MandatoryRuns`, `OverBudget`, `NearMissed`, `GameThread/RunFrame`, `GameThread/Deadlines` | So every UB run's manifest holds their statistics. `csv_stats.summarize_rows` skips columns a capture doesn't have, so native runs are unaffected (`csv_stats.py:110–118`) |
 
@@ -874,6 +874,7 @@ Every test is an automation test, run headless in the editor by `Tools\run_tests
 | `analyse_ub.py` (new): `check_run(record, frame_ms)` | Per measured UB run: **SC1** p95 of `UpdateMs` ≤ 1.10 × the run's `BudgetMs`, with over-budget frames split into forced (`MandatoryMs > BudgetMs`) and soft; **SC2** every frame's `MaxGapMs` and every agent's end-of-run age within the run's own bound (`ubmaxstaleness` metadata + one frame), and no agent never updated; **SC3** the share of frames with `NearMissed == 0`. Plus `GameThreadTime` and the two scheduler scopes for context |
 | Statistics from the manifest (`record["stats"]`), per-frame series from the CSV | The same numbers `run_bench.py` computed, so the two never drift apart (simplify, reuse angle; the rule `analyse_baselines.py` follows). The CSV is read only for what needs single frames: the over-budget split, the gap check and `NearMissed` |
 | `run_bench.is_failure(record)` and per-run `try` / `except` | A run that `run_bench.py` counts as failed, or that can't be analysed (no metadata, an empty agent report), is **listed with its reason** instead of stopping the check (code review). The script then exits 1. It reuses `run_bench`'s own failure rule rather than a copy that could drift (simplify) |
+| Which runs (finish) | Every measured run whose config is `UB` or starts with `UB-` (the budget sweep, M3), so SC1–SC3 are checked at every budget the matrix ran. **SC1 is `n/a` when the budget is 0 ms**: then only mandatory updates run and every frame is "over budget" by definition (each is counted as forced), so a p95 ≤ 1.10 × 0 test would be meaningless. SC2 and SC3 still apply |
 | Checked offline before use | On a synthetic capture with known answers in the scratch area (raw data is never touched): one forced and one soft overrun gave "2 (1 / 1)"; one over-bound gap and one over-bound age gave SC2 FAIL; one missed-near frame in 100 gave 99.00 %; a run with `exit_code: null` was listed as not checked, and the exit code was 1 |
 
 ### M6. `check_stability.py`: correctness and drift over whole captures (Phase 7)
@@ -887,3 +888,53 @@ Every test is an automation test, run headless in the editor by `Tools\run_tests
 | **Drift**: the medians of `GameThreadTime` and `PhysicalUsedMB` in the first and the last tenth of the capture | A long run must neither slow down nor grow. `PhysicalUsedMB` is the process's physical memory, which the CSV profiler writes every frame (`CsvProfiler.cpp:4189`) |
 | `latest:<label>` instead of a batch name | Picks the newest batch with that label, so a queue job can chain the check right after `run_bench.py`, whose batch names carry a time stamp |
 | Exit code 1 on any violation or unchecked run | A queue job that chains it fails visibly; the report lists the reasons |
+
+### M7. `check_behaviour.py`: SC6, behaviour stays correct (finish)
+
+The question SC6 asks is not "how fast" but "do the agents still do the right thing when they update less often?". The script answers it by comparing every agent at the end of every run with the same agent in an every-frame run.
+
+| Part | Why |
+|---|---|
+| Reference = the batch's **first B0 run at the same N** | B0 updates every agent every frame, and with the fixed step (`-deterministic -FPS=60`) every run simulates exactly the same frames, so B0's agent report *is* the every-frame behaviour. Any other configuration updates an agent on a subset of those frames, with the accumulated delta (02 §9) |
+| The other B0 runs are compared with the reference first (`REFERENCE_AGREEMENT_CM = 0.01`) | If B0 weren't deterministic, every error below would be noise. In the matrix all 8 other B0 runs at every N agree to 0.00 cm. A difference is listed under **Problems** and makes the exit code 1 |
+| `read_report` | The agent report's first line is a header of `key=value` pairs (`patrolradius`, `patrolangularspeed`, `reporttime`, …); the rest is one row per agent. Destroyed agents (no `x`) are skipped. Agents are matched by **index**: the same index = the same seed and patrol circle in every run |
+| **Position error** `hypot(Δx, Δy)` against `tolerance = patrol speed × (max staleness + 1 frame)` | An agent may lag the reference by at most one staleness bound on its circle, never more. Patrol speed = radius × angular speed from the header (300 cm × 0.5 rad/s = 150 cm/s), max staleness from the capture's `ubmaxstaleness` metadata: 150 × 0.5167 s = 77.5 cm. Reading both from the data means a change to the patrol can't silently make the tolerance wrong (07) |
+| **Time drift** `(patrol_time_run − patrol_time_ref) − (last_update_run − last_update_ref)` ≤ 0.1 ms | Separates "staler" from "wrong": an agent updated 200 ms ago is 200 ms behind, which is expected. Anything beyond that would mean the accumulated delta loses or gains time |
+| **First alert** delay `first_alert_run − first_alert_ref` | Only the first Patrol → Alert transition is recorded (two doubles per agent, G1). A delay can't be negative and an alert B0 didn't have is impossible, because a run's updates are a subset of B0's frames: both are counted and must be 0 |
+| Long or short episode (`long_episode`) | An episode that lasted at least the staleness bound in the reference **must** be noticed within the bound (SC2 guarantees an update in that time): if not, it is **late**, a violation. A shorter one can fall between two updates: counted as **missed short**, not a violation (that is sampling, which every rate-reduction scheme has). An episode still running at the end counts as long only if it began at least one bound before `reporttime` (`ref_end_time`), so a run is never blamed for an alert the reference saw in its last fraction of a second (fixed during the finish) |
+| Worst value per configuration; counts summed, missed-short as a median per run | SC6 is about the worst agent in the worst run, so `max` for errors and delays; violations are summed so a single one shows |
+| Verdict only for `UB` / `UB-<b>ms`; baselines shown as "baseline: within / over" | The tolerance is UB's staleness bound. B2 and B3 have no such bound (their far interval is fixed), so "over" for them is a property of the baseline, not a failure. The exit code depends only on UB configurations and on Problems |
+
+### M8. `editor_cost.py`: SC7, editor and spawn cost (finish)
+
+| Part | Why |
+|---|---|
+| Input: the automation-test log, copied to `Raw\<stamp>_<label>_tests.log` (never overwritten) | The two cost tests (T8) log their numbers with the prefix `SC7`; the log is the raw data, kept like every capture |
+| `parse` | `SC7 spawn mode=… with_us=… without_us=… added_us=… registry_pair_ns=…` (one line per mode, the medians and ranges computed by the test); `SC7 pie session=K warmup=0|1 start_ms=…` (one per PIE session); and the subsystem's own `Set up in X us.` line (P6c), paired with the **next** PIE line, because each PIE world logs its set-up before the test logs that the world has begun play |
+| SC7a: `added_us ≤ 1.0` in both modes | Thresholds fixed before the first official run (01 §6.4): a 4,000-agent wave then pays at most 4 ms, once |
+| SC7b: max set-up < spread (max − min) of the measured PIE starts | There is no "PIE start without the system" in this project (the game module depends on the plugin), so the honest question is whether the system's own work is smaller than the noise of the thing it is part of. Session 0 is a warm-up and excluded |
+| Exit 1 when a part is missing | A log without spawn lines or PIE sessions can't pass by default |
+| **Editor numbers** in the title of every summary | They come from the Development editor (headless, `-nullrhi`), not the packaged game, and are labelled so (09 benchmark rules) |
+
+### M9. `analyse_matrix.py`: SC4, SC5, the cost breakdown and the charts (finish)
+
+| Part | Why |
+|---|---|
+| Reads only the manifest (`run_bench.stats_for_summary`) | `run_bench.py` already computed every run's statistics from its raw CSV; reading them back keeps one implementation of the percentiles (M2) |
+| `budget_of(config)` | `UB` = the default 2 ms, `UB-<b>ms` = b, a baseline = `None`. One function decides what counts as "a UB configuration", so tables, SC4 and charts agree |
+| "Every configuration" table: median [min–max] across runs, p95, p99, FrameTime, **updates per frame**, **worst gap**, and the scheduler scopes | A lower time is never shown without the work it did and the freshness it kept: a configuration can be cheaper simply because it updates less |
+| **SC4** for every UB budget at N ≥ 2,000 | The best baseline by median, and separately by p95. Pass only if UB's **highest** run value is below the baseline's **lowest** (no overlap of the ranges) for both. The row also carries both sides' updates per frame and worst gap, for the same reason as above |
+| **SC5** at N = 100: UB (2 ms) − B0 ≤ +0.10 ms | The default configuration against native ticking, when the budget never binds |
+| `--charts`: `Media/gamethread_n4000.png` and `Media/budget_sweep.png` | Regenerated from this batch only. Grey = baselines, blue = UpdateBudget, red = p95 (the Phase 10 chart style). The first chart's tick labels include the updates per frame; the sweep shows UB against B2/B3 reference lines per N. Error bars are [min–max] of run medians, the same spread SC4 tests |
+| Failed runs listed and excluded | So one bad run can't silently shift a median |
+
+### M10. `insights_export.py`: the Insights drill-down (finish)
+
+| Part | Why |
+|---|---|
+| Input: a batch made with `run_bench.py --insights` (M3) | Each run left `Raw\<run>.utrace` with CPU scopes and named events |
+| `export`: `UnrealInsights.exe -OpenTraceFile=… -unattended -autoquit -noui -nullrhi -ExecOnAnalysisCompleteCmd="TimingInsights.ExportTimerStatistics <csv> -threads=GameThread -sortby=totalinclusivetime -sortorder=descending"` | The same arguments Epic's UAT script uses (`ExportTimerStatisticsFromUtrace.cs:39`); `-threads=` is parsed at `TimingProfilerManager.cpp:932`. Run through the machine's job queue, as every UE program is |
+| A temporary folder for the export, then a move | The export's file name is the first token of the quoted command (`TimingProfilerManager.cpp:919`), so a space ends it, and this project's path has one. The first attempt wrote a file called `UNREAL` at the drive root; the fix exports to a space-free temporary path and refuses to run if that path has a space |
+| Per frame = divided by the count of `FEngineLoop::Tick` | One per game-thread frame; seen in the export (1,803 per run: 600 warm-up + 1,200 capture frames + start-up) |
+| Sorted by **exclusive** time, with inclusive time and calls per frame | Inclusive time lists nested wrapper scopes (`Frame`, `Tick_Engine`, …) first; exclusive time is where the time is actually spent. Calls per frame shows whether a timer is per frame (1.0) or per agent (hundreds) |
+| Not a result | Traces cover the whole run, including start-up, and tracing changes what it measures (B2's traced game-thread medians, 3.48 and 3.74 ms, sit 0.4–0.6 ms above its untraced matrix median; UB 1 ms's, 2.85 and 3.00 ms, within 0.1 ms of its own). The headline numbers stay with the untraced batches (08 §7) |

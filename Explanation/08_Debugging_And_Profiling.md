@@ -1,6 +1,6 @@
 # 08 · Debugging And Profiling: UpdateBudget
 
-**Status:** written in Phase 6 for every tool that exists. Phase 8 adds the profiling results: the Insights drill-downs (the cooling-down list cost of B2/B3, the sort cost at N = 4,000) and the budget sweep, with data. Every command below was checked against the 5.8.4 source; the cited lines are where the engine parses it. Most of these tools exist only in Development builds (stats, `ensure`, debug drawing, automation tests), which is one reason the headline benchmarks use packaged **Development** (09, Phase 4).
+**Status:** written in Phase 6 for every tool that exists. Phase 8 added the profiling results (finish, 2026-12-18): the sort and deadline costs from the CSV columns of the full matrix, the budget sweep, and the Insights drill-down of B2 against UB (§7). Every command below was checked against the 5.8.4 source; the cited lines are where the engine parses it. Most of these tools exist only in Development builds (stats, `ensure`, debug drawing, automation tests), which is one reason the headline benchmarks use packaged **Development** (09, Phase 4).
 
 ---
 
@@ -78,6 +78,12 @@ How to read them together:
 **Seeing this project's scopes.** `SCOPE_CYCLE_COUNTER` scopes (`RunFrame`, `Deadlines`) become Insights timing events only while named events are on (`Stats.h:562`, `:586`; off by default, `CoreGlobals.cpp:453`). `stats.NamedEvents on` (`CoreMisc.cpp:548–551`) or `stat NamedEvents` (`UnrealEngine.cpp:2628`) turns them on. Named events cost time themselves, so a run with them on is for looking, not for numbers.
 
 **What Phase 8 looks at** (results go here and in 09, with the trace files' names): the tick manager's cooling-down list in B2/B3 (H6), the scheduler's sort and deadline loop at N = 4,000 (02 §12 items 5 and 6), and where a frame's game-thread time goes in each configuration. *In the finish the sort and deadline costs were measured with the always-on CSV columns `SortMs` and `Deadlines` in every UB run of the matrix instead of a separate traced run, because a trace with named events on changes the costs it measures (above); see 09 Phase 8 finish and 11.*
+
+**The drill-down, done (2026-12-18).** `run_bench.py --insights` traced B2 and UB at 1 ms at N = 4,000 (batch `2026-12-18_031405_p8insights`, 2 runs each), and `Tools/insights_export.py` (05 M10) exported the game thread's timer statistics with Unreal Insights headless and ranked them by exclusive time per frame ([summary](../Benchmarks/Summaries/2026-12-18_031405_p8insights_insights.md)). It shows where B2's extra time goes: its per-frame distance pass (`UUBBaselineDriverSubsystem`, about 0.47 ms) and the engine's interval bookkeeping for thousands of tick functions (`Schedule cooldowns` about 0.19 ms, `Queue Ticks` and task dispatch about 0.25 ms), which UB replaces with one tick function, one deadline pass (`Deadlines` about 0.22 ms) and one sort. Read it as a breakdown: whole run, traced (09 Phase 8 finish).
+
+**Two traps found doing it:**
+- **A traced packaged run exits with 777003** (`CrashReporterCrashed`, `GenericPlatformCrashContext.h:45`; raised in `WindowsPlatformCrashContext.cpp:1345`) *after* its log is closed. A probe isolated `-trace=… -tracefile=…` as the cause (`-statnamedevents` alone exits 0). The data is complete; `run_bench.py` still flags the runs, because a script shouldn't decide which crash codes are harmless.
+- **The export's file name can't contain a space**: it is the first token of the quoted `-ExecOnAnalysisCompleteCmd` (`TimingProfilerManager.cpp:919`). With this project's path, Insights wrote a file named `UNREAL` at the drive root and exited 0. `insights_export.py` now exports to a space-free temporary folder and moves the file.
 
 ## 8. Tests as debugging tools
 
