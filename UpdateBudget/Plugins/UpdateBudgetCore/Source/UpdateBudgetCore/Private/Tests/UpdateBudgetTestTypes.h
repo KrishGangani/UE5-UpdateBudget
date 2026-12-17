@@ -1,7 +1,7 @@
-// UpdateBudgetCore - minimal client and actor types for the lifetime tests (UpdateBudgetLifetimeTests.cpp) and the
-// S8 Blueprint test (UpdateBudgetBlueprintTests.cpp). UHT only reads headers, so reflected test types live here.
-// Like the engine's own test classes in Engine/Private/Tests, they exist in every configuration and are hidden from
-// editor pickers (HideDropdown). All but the S8 probe are also NotBlueprintable: that test needs a Blueprint subclass.
+// UpdateBudgetCore - minimal client and actor types for the lifetime and cost tests (UpdateBudgetLifetimeTests.cpp,
+// UpdateBudgetCostTests.cpp). UHT only reads headers, so reflected test types live here.
+// Like the engine's own test classes in Engine/Private/Tests, they exist in every configuration, are hidden from editor
+// pickers (HideDropdown) and are NotBlueprintable. The S8 Blueprint probe lives in the editor test module.
 
 #pragma once
 
@@ -35,25 +35,29 @@ protected:
 };
 
 /**
- * A client whose Blueprint subclass the S8 test builds in code: its "Budgeted Update" event calls CountCall once, so the
- * test can prove the Blueprint ran and time it against the native class.
+ * SC7's control: a plain component with the client's tick settings (TG_PrePhysics, ticking) but no UpdateBudget, so
+ * spawning its actor costs what spawning the test actor would cost without the system.
  */
-UCLASS(Blueprintable, HideDropdown)
-class UUpdateBudgetBlueprintProbe : public UBudgetedUpdateComponent
+UCLASS(NotBlueprintable, HideDropdown)
+class UUpdateBudgetPlainTestComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
 public:
-	UFUNCTION(BlueprintCallable, Category = "UpdateBudget Test")
-	void CountCall() { ++Calls; }
+	UUpdateBudgetPlainTestComponent();
+};
 
-	/** Calls the event without the guard, as code that didn't check would: on a native class, a ProcessEvent with no script. */
-	void CallEventUnguarded() { ReceiveBudgetedUpdate(0.f); }
+/** The control actor: one plain component and nothing else. */
+UCLASS(NotBlueprintable, HideDropdown)
+class AUpdateBudgetPlainTestActor : public AActor
+{
+	GENERATED_BODY()
 
-	/** The event's name, taken where the protected member is accessible. */
-	static FName GetEventName() { return GET_FUNCTION_NAME_CHECKED(UUpdateBudgetBlueprintProbe, ReceiveBudgetedUpdate); }
+public:
+	AUpdateBudgetPlainTestActor();
 
-	int32 Calls = 0;
+	UPROPERTY()
+	TObjectPtr<UUpdateBudgetPlainTestComponent> Plain;
 };
 
 /** An actor with one test client and nothing else. */

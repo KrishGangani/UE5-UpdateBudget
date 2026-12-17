@@ -34,6 +34,8 @@ Since Phase 6 the file is organised by module, as 05 is; each row names the step
 | Sorting with a non-stable sort and no tie-break | Two clients with equal deadlines swap order between runs; results differ between identical runs | Break ties by index in the predicate | Run the same input twice and compare the run order: a difference means an unbroken tie |
 | Treating the budget as a cap | `UpdateMs` sits at the budget on every frame even when few updates were due | The design is work-conserving: after the mandatory clients it keeps running clients in deadline order while the budget lasts (02 §2). A smaller budget is the way to spend less (02 §12) | Plot `UpdateMs` against `MandatoryMs`: the gap filled by optional work is by design |
 
+| ⚠ caught (Phase 9 review, fixed 2026-12-17): **a client that didn't run reported as a 0 ms update** | `Runs` higher than the updates that happened; a category's prediction drifts below the real cost after agents are destroyed mid-frame, so the next frames start more work than fits | Say "didn't run" with its own value (`TOptional`, no value) and count it as `Skipped`, neither a run nor deferred, and outside the prediction (05 P1, 06 §40) | Test `SkippedIsNotAnUpdate`: skip two clients and check the counts and the exact prediction |
+| A count set from a plan instead of from what happened (`MandatoryRuns = NumMandatory` after the loop) | The count stays right only while every planned client really runs | Count inside the loop, where the run happens | The same test: one skipped mandatory client must make `MandatoryRuns` one lower |
 ---
 
 ## Significance and settings (`UpdateBudgetSignificance`, `UpdateBudgetSettings`)
@@ -59,6 +61,8 @@ Since Phase 6 the file is organised by module, as 05 is; each row names the step
 | ⚠ caught (review): **a capture labelled with the mode it began in** | A capture that spans a switch is filed as native or budgeted | Mark it `Mixed` at the switch, and mark the frame with a CSV event | Read `ubmode` in the capture's metadata, and look for a `ModeSwitch` event |
 | ⚠ caught (simplify): **counters copied field by field into a report** | A new statistic needs four edits; a reset that misses one field (it happened: the budget value) | Make the report the accumulator and reset it with one assignment | Check that a frame without `RunFrame` (paused) publishes zeros, not the previous frame's numbers |
 
+| ⚠ caught (Phase 9 review, fixed 2026-12-17): **a custom tick function that ignores the tick type** | Under `playersonly` the native agents freeze and the budgeted ones keep moving: the two modes behave differently in a debugging session | Pass `TickType` on, and apply the engine's own rule for viewports-only frames to each client (`bTickInEditor`, or the owner's `ShouldTickIfViewportsOnly`, `Actor.h:4887–4888`) (05 P6f, 06 §41) | Test `Lifetime.PlayersOnly`: both modes, a normal client and a `bTickInEditor` one |
+| ⚠ caught (Phase 9 review, fixed 2026-12-17): **detecting "same frame" by comparing world times** | A client that ticks while paused (`bTickEvenWhenPaused`) is counted as a double update every frame, because paused world time stands still | Compare engine frame numbers (`GFrameCounter`), which advance every frame whatever world time does (05 P5, 06 §41) | Test `Lifetime.TickWhenPausedIsNotARepeat`: paused updates are not repeats, two real updates in one frame are |
 ---
 
 ## The Blueprint hook
@@ -83,6 +87,8 @@ Since Phase 6 the file is organised by module, as 05 is; each row names the step
 | ⚠ caught: **harness work inside a measured frame** (the report was written on the BenchEnd frame, which is still captured) | The max and p99 of the last frame grow with N | Do benchmark bookkeeping on frames outside the capture window | Compare the last captured frame with the rest: a spike there that grows with N is harness work |
 | ⚠ caught: **the measured camera path depended on warm-up length** | Batches with different warm-ups differ slightly | Time the path from the *planned* BenchStart | Compare the camera's position at `BenchStart` across runs with different warm-ups: it must be the same |
 
+| ⚠ caught (Phase 9 review, fixed 2026-12-17): **a schedule that silently falls behind** (a switch period shorter than a frame) | The director holds fewer switches than the time-based expectation, and the analysis disagrees with it | Do at most one switch per frame and log an Error once if the schedule has fallen behind, so the run fails visibly; the director also writes how many switches it requested (`switches=`), and `check_stability.py` compares all three counts (05 G3, M6) | Compare the report's `switches=` with the `ModeSwitch` events in the capture |
+| Assuming a patrol speed in the analysis | SC6's tolerance silently wrong after a change to the patrol | Write the patrol's radius and angular speed into the report header and compute the speed from them (05 G1, M7) | Change `PatrolRadius` and re-run: the tolerance in the behaviour report must follow it |
 ---
 
 ## Game module: the baselines B2 and B3
@@ -120,6 +126,8 @@ Since Phase 6 the file is organised by module, as 05 is; each row names the step
 | ⚠ caught (the first S8 test run): **running hundreds of thousands of Blueprint calls in one frame** | `Runaway loop detected (over 1,000,000 iterations)` and "Infinite loop detected" in the log, and one call missing (499,999 of 500,000) | In editor and development builds the VM's step count is reset once per frame; reset it per batch with `GInitRunaway()` in a test, as a frame would (05 T6) | Search the log for `Runaway loop detected`, and compare the call count with the expected one |
 | Forgetting to wire a node added with `AddDefaultEventNode` | The event stays a disabled ghost node; `IsFunctionImplementedInScript` answers false | Connect one of its pins: `MakeLinkTo` turns ghost nodes into real ones (06 §38) | After compiling, check `IsFunctionImplementedInScript` (here `HasBlueprintUpdate()`), and the node's enabled state in the graph |
 
+| ⚠ caught while writing the SC7 test: **reading a list's minimum before the call that sorts it** (`Median(List)` and `List[0]` as arguments of one log call) | The "minimum" is sometimes the first measured value, depending on the compiler's argument order | Compute the medians into locals before the log call: C++ leaves the order in which a call's arguments are evaluated unspecified | Log the list unsorted and sorted once: a minimum that isn't the smallest value is the symptom |
+| Measuring an added cost without a control | A spawn cost "with the system" means nothing alone: spawning itself varies by tens of percent between rounds | Spawn a control actor with the same tick settings in the same rounds, alternating which goes first, and report the difference of medians with both ranges (05 T8) | Run the measurement twice: if the difference moves more than the threshold, the method needs more rounds, not a verdict |
 ---
 
 ## Measurement pipeline and analysis (`Tools\*.py`, the job queue)
@@ -146,6 +154,9 @@ Since Phase 6 the file is organised by module, as 05 is; each row names the step
 | ⚠ caught: **an analysis script that stops at the first bad run** | One timed-out run gives a traceback and no report for the good runs | Reuse the harness's failure rule, catch per-run errors and list them in the report | Run the script on a batch with a known failed run: it must list it and still report the others |
 | ⚠ caught: **an analysis that assumes the setting it checks** | SC2 passes or fails against a hard-coded 0.5 s, whatever the project's categories say | The game writes its own bound into the capture (`UBMaxStaleness` metadata) and the analysis reads it | Change the setting and re-run: the bound in the report must follow it |
 
+| ⚠ caught (Phase 9 review, fixed 2026-12-17): **a pass/fail check that is true only most of the time** (`UpdatesRun <= Clients`) | A native wave run fails although nothing updated twice: wave agents spawned in the director's tick update in that frame but join the `Clients` count only in the next | Use the direct counter (`RepeatUpdates`) as the verdict wherever the capture has it; keep the weak check only for old captures (05 M6) | Look at the failing frame: if it is the wave's frame, the check is wrong, not the code |
+| ⚠ caught while chaining jobs (2026-12-17): **a pipe that hides a failed job** (`run … \| tail -5 && run matrix`) | The second job starts after the first failed, on a stale executable, because the pipe's exit status is `tail`'s | Chain jobs in a script that checks each job's own exit code before starting the next | Print each job's exit code in the chain's output (`jobA exit 0`) |
+| Fixing a tolerance after seeing the data | A threshold that happens to sit just above the measured value | Derive it from the design (SC6: patrol speed × (staleness bound + one frame)) and record the date it was fixed, before the measurement (01 §6.4) | Ask what the threshold would have been without the data; if you can't derive it, it was tuned |
 ---
 
 ## Build, repository and modules

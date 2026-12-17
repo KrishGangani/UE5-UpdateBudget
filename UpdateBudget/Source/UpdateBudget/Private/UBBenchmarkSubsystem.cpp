@@ -244,6 +244,14 @@ void UUBBenchmarkSubsystem::Tick(float DeltaTime)
 				UE_LOG(LogUBBench, Error, TEXT("Live switch %d not applied: %s."), SwitchesRequested,
 					Enabled ? TEXT("ub.Enabled was last set with a higher priority") : TEXT("ub.Enabled doesn't exist"));
 			}
+			// One switch per frame at most (the subsystem applies one per frame): a period shorter than a frame falls behind
+			// the schedule, and the run would hold fewer switches than its period promises. Fail the run instead.
+			if (InCapture >= (SwitchesRequested + 1) * Settings.SwitchEverySeconds && !bSwitchBehindReported)
+			{
+				bSwitchBehindReported = true;
+				UE_LOG(LogUBBench, Error, TEXT("-UBSwitchEvery=%.4f is shorter than a frame: at most one switch per frame is possible, so the run falls behind its switch schedule."),
+					Settings.SwitchEverySeconds);
+			}
 		}
 		if (InCapture >= Settings.CaptureSeconds)
 		{
@@ -278,26 +286,38 @@ void UUBBenchmarkSubsystem::WriteRunReport() const
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	FString Report;
-	Report.Reserve(Agents.Num() * 96);
-	Report += FString::Printf(TEXT("# run=%s agents=%d seed=%d work=%d warmup=%.3f capture=%.3f waveat=%.3f switchevery=%.3f switches=%d benchstart=%.6f reporttime=%.6f\n"),
+	Report.Reserve(Agents.Num() * 128);
+	// The patrol parameters come from a live brain (they are per-component properties), so SC6's analysis assumes none.
+	const UUBDemoBrainComponent* AnyBrain = nullptr;
+	for (const AUBDemoAgent* Agent : Agents)
+	{
+		if (IsValid(Agent))
+		{
+			AnyBrain = Agent->GetBrain();
+			break;
+		}
+	}
+	Report += FString::Printf(TEXT("# run=%s agents=%d seed=%d work=%d warmup=%.3f capture=%.3f waveat=%.3f switchevery=%.3f switches=%d benchstart=%.6f reporttime=%.6f patrolradius=%.3f patrolangularspeed=%.6f\n"),
 		*Settings.RunTag, Agents.Num(), Settings.Seed, EffectiveComputeIterations,
-		Settings.WarmupSeconds, Settings.CaptureSeconds, Settings.WaveAtSeconds, Settings.SwitchEverySeconds, SwitchesRequested, BenchStartTime, Now);
-	Report += TEXT("index,x,y,z,patrol_time,last_update,age_at_report_ms,state_changes\n");
+		Settings.WarmupSeconds, Settings.CaptureSeconds, Settings.WaveAtSeconds, Settings.SwitchEverySeconds, SwitchesRequested, BenchStartTime, Now,
+		AnyBrain ? AnyBrain->GetPatrolRadius() : -1.f, AnyBrain ? AnyBrain->GetPatrolAngularSpeed() : -1.f);
+	Report += TEXT("index,x,y,z,patrol_time,last_update,age_at_report_ms,state_changes,first_alert,first_alert_end\n");
 
 	for (int32 Index = 0; Index < Agents.Num(); ++Index)
 	{
 		const AUBDemoAgent* Agent = Agents[Index];
 		if (!IsValid(Agent))
 		{
-			Report += FString::Printf(TEXT("%d,,,,,,,\n"), Index);
+			Report += FString::Printf(TEXT("%d,,,,,,,,,\n"), Index);
 			continue;
 		}
 		const UUBDemoBrainComponent* Brain = Agent->GetBrain();
 		const FVector Position = Agent->GetActorLocation();
 		const double LastUpdate = Brain->GetLastUpdateTime();
 		const double AgeMs = (LastUpdate >= 0.0) ? (Now - LastUpdate) * 1000.0 : -1.0; // -1: never updated
-		Report += FString::Printf(TEXT("%d,%.4f,%.4f,%.4f,%.6f,%.6f,%.3f,%d\n"),
-			Index, Position.X, Position.Y, Position.Z, Brain->GetPatrolTime(), LastUpdate, AgeMs, Brain->GetStateChanges());
+		Report += FString::Printf(TEXT("%d,%.4f,%.4f,%.4f,%.6f,%.6f,%.3f,%d,%.6f,%.6f\n"),
+			Index, Position.X, Position.Y, Position.Z, Brain->GetPatrolTime(), LastUpdate, AgeMs, Brain->GetStateChanges(),
+			Brain->GetFirstAlertTime(), Brain->GetFirstAlertEndTime());
 	}
 
 	const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("UBRuns"), Settings.RunTag + TEXT(".csv"));

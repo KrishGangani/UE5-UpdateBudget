@@ -53,6 +53,7 @@ bool UUpdateBudgetSubsystem::DoesSupportWorldType(const EWorldType::Type WorldTy
 void UUpdateBudgetSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+	const uint64 SetupStartCycles = FPlatformTime::Cycles64();   // the system's own share of world start (SC7)
 
 	bBudgeted = CVarUpdateBudgetEnabled.GetValueOnGameThread() != 0;
 
@@ -86,9 +87,10 @@ void UUpdateBudgetSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	// Live switching (S7): every world's subsystem listens to the cvar itself.
 	EnabledChangedHandle = CVarUpdateBudgetEnabled->OnChangedDelegate().AddUObject(this, &UUpdateBudgetSubsystem::HandleEnabledChanged);
 
-	UE_LOG(LogUpdateBudget, Display, TEXT("%s mode (ub.Enabled %d). Budget %.2f ms (settings %.2f, ub.BudgetMs %.2f), %d categories. Update timer resolution: %.1f ns."),
+	UE_LOG(LogUpdateBudget, Display, TEXT("%s mode (ub.Enabled %d). Budget %.2f ms (settings %.2f, ub.BudgetMs %.2f), %d categories. Update timer resolution: %.1f ns. Set up in %.1f us."),
 		GetModeName(bBudgeted), CVarUpdateBudgetEnabled.GetValueOnGameThread(), ResolveBudgetMs(), SettingsBudgetMs,
-		CVarUpdateBudgetMs.GetValueOnGameThread(), Categories.Num(), FPlatformTime::GetSecondsPerCycle64() * 1.0e9);
+		CVarUpdateBudgetMs.GetValueOnGameThread(), Categories.Num(), FPlatformTime::GetSecondsPerCycle64() * 1.0e9,
+		FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - SetupStartCycles) * 1000.0);
 	CSV_METADATA(TEXT("UBMode"), GetModeName(bBudgeted));
 	// The staleness bound of this run's settings, so an analysis never has to assume one (SC2).
 	CSV_METADATA(TEXT("UBMaxStaleness"), *FString::SanitizeFloat(LongestMaxStaleness));
@@ -317,7 +319,7 @@ void UUpdateBudgetSubsystem::UpdateDeadlines()
 	}
 }
 
-void UUpdateBudgetSubsystem::RunFrame(float DeltaSeconds)
+void UUpdateBudgetSubsystem::RunFrame(float DeltaSeconds, ELevelTick TickType)
 {
 	SCOPE_CYCLE_COUNTER(STAT_UpdateBudget_RunFrame);
 	CSV_SCOPED_TIMING_STAT(UpdateBudget, RunFrame);
@@ -329,6 +331,7 @@ void UUpdateBudgetSubsystem::RunFrame(float DeltaSeconds)
 
 	// The last frame's delta estimates when the next frame starts (02 section 6); with a fixed step it is exact.
 	bRunningScheduler = true;
+	bViewportsOnlyFrame = (TickType == LEVELTICK_ViewportsOnly);
 	Frame.Scheduler = Scheduler.Run(States, Now + DeltaSeconds, Frame.BudgetMs, [this](int32 Index) { return RunClient(Index); });
 	bRunningScheduler = false;
 
@@ -352,13 +355,23 @@ void UUpdateBudgetSubsystem::RunFrame(float DeltaSeconds)
 	PendingAdds.Reset();
 }
 
-double UUpdateBudgetSubsystem::RunClient(int32 Index)
+TOptional<double> UUpdateBudgetSubsystem::RunClient(int32 Index)
 {
 	UBudgetedUpdateComponent* Client = Clients[Index];
 	if (!IsValid(Client))
 	{
 		bHasInvalidClients = true;   // unregistered during this loop, or garbage that never reached EndPlay
-		return 0.0;
+		return {};
+	}
+	// playersonly freezes every component whose native tick wouldn't run in a viewports-only frame; the same rule here
+	// (Actor.h:4887-4888), so the command freezes the same clients in both modes.
+	if (bViewportsOnlyFrame && !Client->bTickInEditor)
+	{
+		const AActor* Owner = Client->GetOwner();
+		if (!Owner || !Owner->ShouldTickIfViewportsOnly())
+		{
+			return {};
+		}
 	}
 
 	// The measured cost is what the budget is spent on. QueryPerformanceCounter on Windows (WindowsPlatformTime.h:39).
@@ -413,6 +426,7 @@ void UUpdateBudgetSubsystem::Tick(float DeltaTime)
 		CSV_CUSTOM_STAT(UpdateBudget, OverBudget, Frame.Scheduler.bOverBudget ? 1 : 0, ECsvCustomStatOp::Set);
 		CSV_CUSTOM_STAT(UpdateBudget, NearClients, Frame.NearClients, ECsvCustomStatOp::Set);
 		CSV_CUSTOM_STAT(UpdateBudget, NearMissed, Frame.NearMissed, ECsvCustomStatOp::Set);
+		CSV_CUSTOM_STAT(UpdateBudget, SortMs, Frame.Scheduler.SortMs, ECsvCustomStatOp::Set);
 	}
 
 	OnFrameStats.Broadcast(Frame);

@@ -21,7 +21,7 @@ struct FUpdateBudgetFrameReport
 	int32 Clients = 0;
 	int32 Updates = 0;
 	double MaxGapSeconds = 0.0;
-	int32 RepeatUpdates = 0;   // updates of a client already updated at this world time: a double update. Must stay 0
+	int32 RepeatUpdates = 0;   // updates of a client already updated in this engine frame: a double update. Must stay 0
 
 	/** The rest is filled by RunFrame, so only in budgeted mode. */
 	double BudgetMs = 0.0;
@@ -69,17 +69,19 @@ public:
 	 * The single per-update sync point, called in every mode right after the client stamped its new update time.
 	 * It mirrors that time into the client's hot state, so the deadline loop never reads the component.
 	 * Inline because it runs once per update (thousands of times per frame) and is only a few instructions.
-	 * @param PreviousUpdateTime The client's update time before this one; negative for its first update (counted, no gap).
+	 * @param PreviousUpdateTime  The client's update time before this one; negative for its first update (counted, no gap).
+	 * @param bSameFrameAsPrevious True when the previous update ran in this same engine frame (GFrameCounter): a double
+	 *                            update. Frames, not world times: while paused, world time stands still but a client that
+	 *                            ticks when paused updates once per frame, which is not a repeat.
 	 */
-	void RecordUpdate(const UBudgetedUpdateComponent& Client, double PreviousUpdateTime)
+	void RecordUpdate(const UBudgetedUpdateComponent& Client, double PreviousUpdateTime, bool bSameFrameAsPrevious)
 	{
 		++Frame.Updates;
 		const double UpdateTime = Client.GetLastUpdateTime();
 		if (PreviousUpdateTime >= 0.0)
 		{
 			Frame.MaxGapSeconds = FMath::Max(Frame.MaxGapSeconds, UpdateTime - PreviousUpdateTime);
-			// World time advances every frame that updates anything, so the same time twice is two updates in one frame.
-			Frame.RepeatUpdates += (UpdateTime == PreviousUpdateTime) ? 1 : 0;
+			Frame.RepeatUpdates += bSameFrameAsPrevious ? 1 : 0;
 		}
 		// INDEX_NONE while the client waits in PendingAdds; it is copied from the client when the add is applied.
 		if (Client.RegistryIndex != INDEX_NONE)
@@ -122,8 +124,12 @@ protected:
 private:
 	friend struct FUpdateBudgetTickFunction;
 
-	/** One frame of budgeted updates: deadlines, the policy, then the adds and removals deferred during the loop. */
-	void RunFrame(float DeltaSeconds);
+	/**
+	 * One frame of budgeted updates: deadlines, the policy, then the adds and removals deferred during the loop.
+	 * TickType is the world's: LEVELTICK_ViewportsOnly (the playersonly command) updates only the clients a native
+	 * component tick would update then.
+	 */
+	void RunFrame(float DeltaSeconds, ELevelTick TickType);
 
 	/** Step 1: every client's significance and deadline, from the dense States and each owner's location. */
 	void UpdateDeadlines();
@@ -155,8 +161,11 @@ private:
 	/** Switches every client and the scheduler's tick function to the given mode. */
 	void SetBudgeted(bool bInBudgeted);
 
-	/** Runs one client for the policy and returns its measured cost in ms (0 for an entry that is no longer valid). */
-	double RunClient(int32 Index);
+	/**
+	 * Runs one client for the policy and returns its measured cost in ms. No value (not run) for an entry that is no
+	 * longer valid, and, in a viewports-only frame, for a client whose native tick wouldn't run either.
+	 */
+	TOptional<double> RunClient(int32 Index);
 
 	/** Applies the current mode to every client and to the scheduler's tick function. */
 	void ApplyModeToClients();
@@ -211,6 +220,9 @@ private:
 
 	/** True while the scheduler is running clients: registry changes are deferred. */
 	bool bRunningScheduler = false;
+
+	/** True during a RunFrame whose world tick is viewports-only (playersonly): see RunClient. */
+	bool bViewportsOnlyFrame = false;
 
 	/** Set when the loop met a null or invalid entry (or GC ran inside it); RunFrame removes them after the loop. */
 	bool bHasInvalidClients = false;

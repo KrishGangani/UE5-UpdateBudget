@@ -4,6 +4,7 @@
 
 #include "Containers/Array.h"
 #include "Containers/ArrayView.h"
+#include "Misc/Optional.h"
 #include "Templates/Function.h"
 
 #define UE_API UPDATEBUDGETCORE_API
@@ -42,6 +43,12 @@ struct FBudgetFrameStats
 	/** Updates that had to run because waiting one more frame would pass their deadline. */
 	int32 MandatoryRuns = 0;
 
+	/**
+	 * Clients the policy chose but RunClient didn't run (it returned no cost): removed by another client's update during
+	 * this frame, or not allowed to update this frame. Neither runs nor deferred, and they teach the prediction nothing.
+	 */
+	int32 Skipped = 0;
+
 	/** Measured cost of the mandatory updates alone, in milliseconds. Above the budget, the overrun was forced (SC1). */
 	double MandatoryMs = 0.0;
 
@@ -50,6 +57,9 @@ struct FBudgetFrameStats
 
 	/** True when SpentMs ended above the budget: mandatory work, or an update that cost more than predicted. */
 	bool bOverBudget = false;
+
+	/** Time spent building the deadline order (index fill, sort, mandatory count), in milliseconds: the policy's own cost. */
+	double SortMs = 0.0;
 };
 
 /**
@@ -66,10 +76,11 @@ class FUpdateBudgetScheduler
 {
 public:
 	/**
-	 * Runs one client and returns its measured cost in milliseconds. It may change only state fields the policy doesn't
-	 * read (the subsystem mirrors LastUpdateTime there): the order and the mandatory set are fixed before any client runs.
+	 * Runs one client and returns its measured cost in milliseconds, or no value when it didn't run the client (a client
+	 * removed during this frame). It may change only state fields the policy doesn't read (the subsystem mirrors
+	 * LastUpdateTime there): the order and the mandatory set are fixed before any client runs.
 	 */
-	using FRunClient = TFunctionRef<double(int32 ClientIndex)>;
+	using FRunClient = TFunctionRef<TOptional<double>(int32 ClientIndex)>;
 
 	/**
 	 * @param NumCategories   number of cost predictions (at least 1)

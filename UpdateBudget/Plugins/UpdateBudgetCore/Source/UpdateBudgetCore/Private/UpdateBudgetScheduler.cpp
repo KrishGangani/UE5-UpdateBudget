@@ -2,6 +2,7 @@
 
 #include "UpdateBudgetScheduler.h"
 
+#include "HAL/PlatformTime.h"
 #include "Math/UnrealMathUtility.h"
 
 double FUpdateBudgetScheduler::SanitiseCostMs(double CostMs)
@@ -27,6 +28,8 @@ FBudgetFrameStats FUpdateBudgetScheduler::Run(TConstArrayView<FBudgetClientState
 	FBudgetFrameStats Stats;
 
 	// One sort by deadline gives both sets: the mandatory clients are exactly the prefix due before the next frame.
+	// Timed (two clock reads per frame), so the policy's own cost can be told apart from the updates' (11).
+	const uint64 OrderStartCycles = FPlatformTime::Cycles64();
 	Order.SetNumUninitialized(Clients.Num(), EAllowShrinking::No);
 	for (int32 Index = 0; Index < Clients.Num(); ++Index)
 	{
@@ -48,6 +51,7 @@ FBudgetFrameStats FUpdateBudgetScheduler::Run(TConstArrayView<FBudgetClientState
 	{
 		++NumMandatory;
 	}
+	Stats.SortMs = FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - OrderStartCycles);
 
 	for (int32 Position = 0; Position < Order.Num(); ++Position)
 	{
@@ -58,19 +62,25 @@ FBudgetFrameStats FUpdateBudgetScheduler::Run(TConstArrayView<FBudgetClientState
 			break;   // Don't start work that won't fit; everything after this has a later deadline.
 		}
 
-		const double CostMs = SanitiseCostMs(RunClient(ClientIndex));
+		const TOptional<double> Measured = RunClient(ClientIndex);
+		if (!Measured.IsSet())
+		{
+			++Stats.Skipped;   // not an update: it costs nothing and must not pull the prediction towards 0
+			continue;
+		}
+		const double CostMs = SanitiseCostMs(Measured.GetValue());
 		PredictedCostMs[Category] = FMath::Lerp(PredictedCostMs[Category], CostMs, Alpha);
 		Stats.SpentMs += CostMs;
 		++Stats.Runs;
 		if (Position < NumMandatory)
 		{
+			++Stats.MandatoryRuns;
 			Stats.MandatoryMs = Stats.SpentMs;   // the mandatory clients are the prefix, so this ends at their total
 		}
 	}
 
-	// The loop only ever stops at an optional client, so every mandatory client has run.
-	Stats.MandatoryRuns = NumMandatory;
-	Stats.Deferred = Clients.Num() - Stats.Runs;
+	// The loop only ever stops at an optional client, so every mandatory client has run or been skipped.
+	Stats.Deferred = Clients.Num() - Stats.Runs - Stats.Skipped;
 	Stats.bOverBudget = Stats.SpentMs > BudgetMs;
 	return Stats;
 }

@@ -580,4 +580,78 @@ bool FUpdateBudgetLifetimeManyClientsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetLifetimePlayersOnlyTest, "UpdateBudget.Lifetime.PlayersOnly", UpdateBudgetTests::Flags)
+bool FUpdateBudgetLifetimePlayersOnlyTest::RunTest(const FString& Parameters)
+{
+	using namespace UpdateBudgetLifetimeTests;   // in each test, not at file scope: unity builds join .cpp files
+
+	// playersonly makes the world tick viewports-only (LevelTick.cpp:1613-1616): a native component tick then runs only
+	// if it ticks in editor or its owner ticks in viewports-only mode (Actor.h:4887-4888). The scheduler applies the same
+	// rule (Phase 9 finding), so the command freezes the same clients in both modes. World time keeps running.
+	for (const bool bBudgeted : { false, true })
+	{
+		FUpdateLog Log;
+		FTestBudgetWorld Test(bBudgeted);
+		if (!Test.IsReady(*this))
+		{
+			return false;
+		}
+		Test.Spawn(Log);
+		UUpdateBudgetTestComponent* EditorTicking = Test.Spawn(Log);
+		EditorTicking->bTickInEditor = true;
+		Test.Tick(2);
+
+		const FString Mode = bBudgeted ? TEXT("budgeted") : TEXT("native");
+		Test.World->bPlayersOnly = true;
+		Test.Tick(3);
+		TestEqual(Mode + TEXT(": playersonly freezes the client, not the one that ticks in editor"), Log.Updates, TArray<int32>({ 2, 5 }));
+
+		Test.World->bPlayersOnly = false;
+		Test.Tick(1);
+		TestEqual(Mode + TEXT(": both update again afterwards"), Log.Updates, TArray<int32>({ 3, 6 }));
+		TestEqual(Mode + TEXT(": no update out of play"), Log.UpdatesOutOfPlay, 0);
+		Test.Wrapper.ForwardErrorMessages(this);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetLifetimeTickWhenPausedTest, "UpdateBudget.Lifetime.TickWhenPausedIsNotARepeat", UpdateBudgetTests::Flags)
+bool FUpdateBudgetLifetimeTickWhenPausedTest::RunTest(const FString& Parameters)
+{
+	using namespace UpdateBudgetLifetimeTests;   // in each test, not at file scope: unity builds join .cpp files
+
+	// A native client that ticks while paused updates once per frame at a world time that stands still. That is not a
+	// double update, so RepeatUpdates must stay 0 (Phase 9 finding: it used to compare world times, now engine frames).
+	// A real double update, two updates in one frame, must still be counted.
+	FUpdateLog Log;
+	FTestBudgetWorld Test(false);
+	if (!Test.IsReady(*this))
+	{
+		return false;
+	}
+	UUpdateBudgetTestComponent* Client = Test.Spawn(Log);
+	Client->SetTickableWhenPaused(true);
+	int32 Repeats = 0;
+	Test.Subsystem->OnFrameStats.AddLambda([&Repeats](const FUpdateBudgetFrameReport& Report) { Repeats += Report.RepeatUpdates; });
+	Test.Tick(2);
+
+	AWorldSettings* Settings = Test.World->GetWorldSettings();
+	Settings->SetPauserPlayerState(Test.World->SpawnActor<APlayerState>());
+	TestTrue(TEXT("the world is paused"), Test.World->IsPaused());
+	Test.Tick(3);
+	Settings->SetPauserPlayerState(nullptr);
+	Test.Tick(1);
+	TestEqual(TEXT("it updated in every frame, paused ones included"), Log.Updates, TArray<int32>({ 6 }));
+	TestEqual(TEXT("no repeat counted while paused"), Repeats, 0);
+
+	// Two updates in one frame are still a repeat: the second update runs in the same engine frame as the first.
+	Client->OnUpdate = [](UUpdateBudgetTestComponent&) {};
+	Client->RunUpdate();   // between frames: the frame of the last native tick has already ended (GFrameCounter moved on)
+	Client->RunUpdate();   // ...so only this one repeats
+	Test.Tick(1);          // one more native tick, in the same frame counter value as the two calls above: one more repeat
+	TestEqual(TEXT("updates within one frame count as repeats"), Repeats, 2);
+	Test.Wrapper.ForwardErrorMessages(this);
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

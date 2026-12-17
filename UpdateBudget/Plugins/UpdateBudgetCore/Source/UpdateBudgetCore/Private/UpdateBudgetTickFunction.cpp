@@ -19,7 +19,7 @@ void FUpdateBudgetTickFunction::ExecuteTick(float DeltaTime, ELevelTick TickType
 {
 	if (ensure(Subsystem))
 	{
-		Subsystem->RunFrame(DeltaTime);
+		Subsystem->RunFrame(DeltaTime, TickType);
 	}
 }
 

@@ -74,7 +74,7 @@ protected:
 	 * when a Blueprint implements it. Its cost counts against the budget like any other update cost (09, S8).
 	 */
 	UFUNCTION(BlueprintImplementableEvent, Category = "UpdateBudget", meta = (DisplayName = "Budgeted Update"))
-	void ReceiveBudgetedUpdate(float DeltaSeconds);
+	UE_API void ReceiveBudgetedUpdate(float DeltaSeconds);   // exported, as the engine's events are (Actor.h:2180)
 
 	/** Which significance category this client uses: an index into the settings' Categories (out of range means 0). */
 	UPROPERTY(EditAnywhere, Category = "UpdateBudget", meta = (ClampMin = "0"))
@@ -109,6 +109,9 @@ private:
 
 	/** World time of the last update; negative until the first update. */
 	double LastUpdateTime = -1.0;
+
+	/** Engine frame (GFrameCounter) of the last update: two updates in one frame are a double update (RepeatUpdates). */
+	uint64 LastUpdateFrame = 0;
 
 	bool bDrivenByScheduler = false;
 

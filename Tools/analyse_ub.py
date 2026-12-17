@@ -3,8 +3,10 @@
 Usage: python -I analyse_ub.py <batch> [--fps 60]
 Writes Benchmarks/Summaries/<batch>_ub_check.md. Reads only the batch's manifest, raw CSVs and agent reports.
 
-Per measured UB run:
-  SC1 budget adherence  p95 of UpdateBudget/UpdateMs <= 1.10 x the budget (the run's UpdateBudget/BudgetMs).
+Per measured UpdateBudget run (UB and the budget-sweep configurations UB-<b>ms):
+  SC1 budget adherence  p95 of UpdateBudget/UpdateMs <= 1.10 x the budget (the run's UpdateBudget/BudgetMs). With a
+                        0 ms budget only the mandatory updates run, every frame is "over" by construction, and SC1
+                        doesn't apply (n/a).
                         Over-budget frames are split by cause: the mandatory updates alone cost more than the budget
                         (UpdateBudget/MandatoryMs, forced), or optional updates ran and the measured cost came out
                         above the prediction (soft budget).
@@ -75,7 +77,7 @@ def check_run(record: dict, frame_ms: float) -> dict:
     spent = stats["UpdateBudget/UpdateMs"]
     return {
         "name": record["name"], "agents": record["agents"], "frames": len(update_ms), "budget_ms": budget_ms, "bound_ms": bound_ms,
-        "update_ms": spent, "sc1_pass": spent["p95"] <= SC1_FACTOR * budget_ms,
+        "update_ms": spent, "sc1_pass": None if budget_ms <= 0.0 else spent["p95"] <= SC1_FACTOR * budget_ms,
         "over_frames": len(over_frames), "over_forced": forced, "over_soft": len(over_frames) - forced,
         "max_gap_ms": max(gaps), "gap_violations": sum(1 for g in gaps if g > bound_ms),
         "max_age_ms": max(ages), "age_violations": sum(1 for a in ages if a > bound_ms),
@@ -98,7 +100,7 @@ def report(batch: str, results: list[dict], failed: list[tuple[str, str]]) -> li
              "|---|---|---|---|---|---|---|"]
     for r in results:
         lines.append(f"| `{r['name']}` | {r['agents']} | {r['frames']} | {r['budget_ms']:.2f} | {f3(r['update_ms'])} | "
-                     f"{'PASS' if r['sc1_pass'] else 'FAIL'} | {r['over_frames']} ({r['over_forced']} / {r['over_soft']}) |")
+                     f"{'n/a' if r['sc1_pass'] is None else 'PASS' if r['sc1_pass'] else 'FAIL'} | {r['over_frames']} ({r['over_forced']} / {r['over_soft']}) |")
     lines += ["", "| Run | Max MaxGapMs | Frames over the bound | Max agent age (ms) | Agents over the bound | Never updated | SC2 | Frames with no near client missed (SC3) |",
               "|---|---|---|---|---|---|---|---|"]
     for r in results:
@@ -127,7 +129,7 @@ def main(argv: list[str]) -> int:
     results: list[dict] = []
     failed: list[tuple[str, str]] = []
     for record in manifest["runs"]:
-        if record["config"] != "UB" or record.get("priming"):
+        if not (record["config"] == "UB" or record["config"].startswith("UB-")) or record.get("priming"):
             continue
         if run_bench.is_failure(record) or "agents_report" not in record:
             failed.append((record["name"], "failed in run_bench.py (exit code, log, capture or analysis), or no agent report"))

@@ -130,6 +130,9 @@
 | 37 | `BlueprintImplementableEvent`, `Blueprintable`, `IsFunctionImplementedInScript`, `GET_FUNCTION_NAME_CHECKED` (S8) | `ReceiveBudgetedUpdate`, the Event Tick warning |
 | 38 | Building a Blueprint in code: `CreateBlueprint`, `AddDefaultEventNode`, `FGraphNodeCreator`, `TryCreateConnection`, `CompileBlueprint`, `RF_Standalone` cleanup with `ON_SCOPE_EXIT`; `TSet::Add` with its "already there" flag (S8) | the S8 test, `Register` |
 | 39 | Small utilities in Phase 7: `AWorldSettings::SetTimeDilation`, `SetPauserPlayerState` / `UWorld::IsPaused`, `IConsoleManager::FindConsoleVariable` + `IConsoleVariable::Set` with a priority, `FRandomStream::RandRange` / `FRandRange`, `std::numeric_limits<double>` | the Phase 7 tests, the director's live switches |
+| 40 | `TOptional<T>` | the finish: `FRunClient`'s "didn't run" (Phase 9 fix) |
+| 41 | `GFrameCounter`, `bPlayersOnly` / `LEVELTICK_ViewportsOnly`, `bTickInEditor` / `ShouldTickIfViewportsOnly`, `SetTickableWhenPaused` | the finish: repeat detector, `playersonly` parity (Phase 9 fixes) |
+| 42 | Latent automation commands, `FStartPIECommand` / `FEndPlayMapCommand`, `GEditor->PlayWorld`, `Algo::Sort` | the finish: SC7 cost tests |
 
 ## 5. `UActorComponent` lifecycle and `PrimaryComponentTick`
 
@@ -706,3 +709,38 @@
 | `IConsoleManager::Get().FindConsoleVariable(Name)` (`Core/Public/HAL/IConsoleManager.h:1213`) and `IConsoleVariable::Set(Value, ECVF_SetByCode)` (`:766`) | Finds a cvar by name, then sets it with a **priority**. A set is ignored if the variable was last set with a higher one (`Core/Private/HAL/ConsoleManager.cpp:275–292`); the order runs from the constructor default through the system ini (`ECVF_SetBySystemSettingsIni`, `:165`) and the command line (`:181`) to code (`:183`) and the console (`:187`) | Code that changes another module's cvar at run time, such as a test harness. When the variable is your own, keep its `TAutoConsoleVariable` and set it directly | Setting by code a value that was last set from the console: the lower-priority set is ignored, with only a log line to say so | The director's live switches (05 G3) |
 | `FRandomStream::RandRange(int32, int32)` (`Core/Public/Math/RandomStream.h:209`) and `FRandRange(double, double)` (`:221`) | Seeded, reproducible random numbers: `RandRange` is inclusive at both ends; `FRandRange` takes and returns `FVector::FReal` (`double` in UE5) | Random but reproducible inputs, such as property tests and spawn layouts: the seed reproduces a failure | Sharing one stream between unrelated uses: an extra draw in one changes everything after it in the other | `Scheduler.RandomFrameInvariants` (05 T3b); the spawn grid (§13) |
 | `std::numeric_limits<double>::infinity()` / `quiet_NaN()` (`<limits>`) | The standard library's special floating-point values | Tests of numeric robustness. `TNumericLimits` in 5.8 has `Min`, `Max` and `Lowest`, but no NaN or infinity | Comparing with NaN to detect it (`x == NaN` is always false): use `FMath::IsNaN` or `FMath::IsFinite` | `Scheduler.NonFiniteCosts`, `CostPrediction` (05 T3, T3b) |
+
+---
+
+## APIs added in the 2026-12-17 finish (Phase 9 fixes, SC6 and SC7)
+
+## 40. `TOptional<T>`: "a value, or none"
+
+1. **What it is.** A value that may be absent (`Core/Public/Misc/Optional.h`). `IsSet()` says whether it holds one, `GetValue()` returns it (only meaningful when set, `Optional.h:43–44`), and `{}` (or `NullOpt`) is the empty state.
+2. **Why it exists.** Some answers have a "nothing" that no ordinary value can stand for. A sentinel such as 0 or −1 mixes that "nothing" with a real value.
+3. **How it works.** The value lives inside the optional, so no allocation. The constructors from a value are `constexpr` and **not `explicit`** (`Optional.h:66`, `:70`), so a `double` converts to `TOptional<double>` silently: a callable returning `double` still fits a `TFunctionRef<TOptional<double>(int32)>`.
+4. **When to use it.** A function whose "no result" is a different fact from every possible result.
+5. **When not to.** When every value is valid and there is no "none", or for errors that need a reason (`TValueOrError` carries one).
+6. **Common mistakes.** Calling `GetValue()` without `IsSet()` (it asserts); using an optional where a plain default would do.
+7. **Example.** `TOptional<double> Cost = RunClient(Index); if (!Cost.IsSet()) { ++Skipped; continue; } Spent += Cost.GetValue();`
+8. **In this project.** `FRunClient` returns no value for a client it didn't run (invalid, or frozen by `playersonly`), so the policy counts it as **skipped** instead of a free 0 ms update that would pull its cost prediction down (05 P1, P6f; test `SkippedIsNotAnUpdate`).
+
+## 41. Engine frames, `playersonly` and ticking while paused
+
+| API (5.8.4) | What it is, and how it works | When to use it, and when not | Common mistake | In this project |
+|---|---|---|---|---|
+| `GFrameCounter` (`Core/Public/CoreGlobals.h:532`, `uint64`) | The engine's frame number, increased once per engine frame. `FTestWorldWrapper::TickTestWorld` increases it after each world tick once play has begun, to emulate a frame (`Engine/Private/Tests/AutomationCommon.cpp:228–233`) | "Did this happen in the same frame?" checks. Not a clock: it says nothing about how long a frame was | Comparing world times for "same frame": world time stands still while paused, so different frames can share a time | `LastUpdateFrame` makes `RepeatUpdates` count only true double updates (05 P5, P6a) |
+| `UWorld::bPlayersOnly` (`World.h:1338`) and `LEVELTICK_ViewportsOnly` (`Engine/Classes/Engine/EngineBaseTypes.h:74`) | The `playersonly` console command's flag. While it is set, `UWorld::Tick` ticks with `TickType = LEVELTICK_ViewportsOnly` (`LevelTick.cpp:1613–1616`); world time still advances when not paused (`:1608–1611`) | Freezing the world except player-driven actors, mostly for debugging and capturing | Assuming every tick function stops: the decision is per component, see the next row | `RunFrame` receives the tick type, and `RunClient` freezes the same clients a native tick would (05 P4, P6f) |
+| `FActorComponentTickFunction::ExecuteTickHelper` (`Actor.h:4877`), `UActorComponent::bTickInEditor` (`ActorComponent.h:294`), `AActor::ShouldTickIfViewportsOnly()` (`Actor.h:3063`; `false` by default, `Actor.cpp:2031–2034`) | In a viewports-only frame a component ticks only if `bTickInEditor` or its owner's `ShouldTickIfViewportsOnly()` is true (`Actor.h:4887–4888`) | `bTickInEditor` for components that must run in editor viewports (gizmos, previews); the override for actors such as a player-controlled pawn | Expecting gameplay components to keep ticking under `playersonly` | Copied exactly in `RunClient`, so both modes behave the same; test `Lifetime.PlayersOnly` |
+| `UActorComponent::SetTickableWhenPaused(bool)` (`ActorComponent.h:618`) | Sets `bTickEvenWhenPaused` on the component's tick function, so it ticks while the world is paused | UI-driven or camera components that must run during a pause | Forgetting that world time stands still meanwhile, so anything keyed on world time sees the same time every frame | Test `Lifetime.TickWhenPausedIsNotARepeat`: the case that broke the old, time-based repeat detector |
+
+## 42. Latent automation commands and play-in-editor from a test (editor only)
+
+1. **What it is.** A test can queue **latent commands** that run on later editor frames: `ADD_LATENT_AUTOMATION_COMMAND(Command)` (`AutomationTest.h:4087`) queues one; each command's `Update()` is called once per frame until it returns `true`. `FFunctionLatentCommand` (`AutomationTest.h:4738`) wraps a lambda as a command. The editor module provides ready ones: `FStartPIECommand(bool bSimulateInEditor)` (`Editor/UnrealEd/Public/Tests/AutomationEditorCommon.h:225`) and `FEndPlayMapCommand` (`:230`).
+2. **Why it exists.** Some work spans frames (loading a map, starting PIE), and `RunTest` itself runs within one frame.
+3. **How it works.** `FStartPIECommand::Update` builds `FRequestPlaySessionParams` and calls `RequestPlaySession`, which only **queues** the session (`AutomationEditorCommon.cpp:862–881`); `FEndPlayMapCommand::Update` calls `RequestEndPlayMap` (`:886–890`), also queued. The PIE world is `GEditor->PlayWorld` (`EditorEngine.h:520`), and `GEditor->IsPlaySessionInProgress()` (`EditorEngine.h:1842`) is true while a session runs or is queued. `GEditor` is declared in `Editor.h:31`.
+4. **When to use it.** Editor tests that must start PIE, load maps or wait for something.
+5. **When not to.** Logic that runs in one frame (a plain test is simpler), and in runtime modules without an editor: guard with `#if WITH_EDITOR` and link `UnrealEd` only in editor builds.
+6. **Common mistakes.** Reading `PlayWorld` right after `FStartPIECommand` (the session starts on a later tick); state captured by reference in the lambdas (they run after `RunTest` returns: use a `TSharedRef`); starting the next session before the previous end request has been processed.
+7. **Example.** `ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false)); ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]() { return GEditor->PlayWorld && GEditor->PlayWorld->HasBegunPlay(); }));`
+8. **In this project.** `UpdateBudget.Cost.PIEStart` times 11 PIE starts for SC7b (05 T8). Verified headless with `-nullrhi` on 2026-12-17 (09 Phase 8 finish). `Algo::Sort` (`Core/Public/Algo/Sort.h`) sorts the timing lists in the same file.

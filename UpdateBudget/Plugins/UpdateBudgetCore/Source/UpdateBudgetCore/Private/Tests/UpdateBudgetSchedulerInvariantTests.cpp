@@ -107,6 +107,37 @@ bool FUpdateBudgetSchedulerBufferReuseTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetSchedulerSkippedTest, "UpdateBudget.Scheduler.SkippedIsNotAnUpdate", UpdateBudgetTests::Flags)
+bool FUpdateBudgetSchedulerSkippedTest::RunTest(const FString& Parameters)
+{
+	using namespace UpdateBudgetInvariantTests;
+
+	// A client RunClient doesn't run (it returns no cost: removed by another client's update this frame, or frozen by
+	// playersonly) is neither an update nor deferred, and teaches the prediction nothing (Phase 9 finding, 05 P1).
+	// Clients 0 and 1 are due (mandatory), 2 and 3 optional; 1 and 2 are skipped. Alpha 0.5 from 1.0: two real 0.25 ms
+	// updates give 1.0 -> 0.625 -> 0.4375. Had the skips counted as free updates, the prediction would have fallen further.
+	FUpdateBudgetScheduler Scheduler(1, 1.0, 0.5);
+	TArray<int32> Asked;
+	const FBudgetFrameStats Stats = Scheduler.Run(MakeClients({ 0.0, 0.1, 5.0, 6.0 }), 1.0, 10.0, [&Asked](int32 Index) -> TOptional<double>
+	{
+		Asked.Add(Index);
+		if (Index == 1 || Index == 2)
+		{
+			return {};
+		}
+		return 0.25;
+	});
+	TestEqual(TEXT("every client was offered, in deadline order"), Asked, TArray<int32>({ 0, 1, 2, 3 }));
+	TestEqual(TEXT("Runs"), Stats.Runs, 2);
+	TestEqual(TEXT("MandatoryRuns: only the mandatory client that ran"), Stats.MandatoryRuns, 1);
+	TestEqual(TEXT("Skipped"), Stats.Skipped, 2);
+	TestEqual(TEXT("Deferred: nothing was left for later"), Stats.Deferred, 0);
+	TestEqual(TEXT("SpentMs"), Stats.SpentMs, 0.5, 1e-12);
+	TestEqual(TEXT("MandatoryMs"), Stats.MandatoryMs, 0.25, 1e-12);
+	TestEqual(TEXT("the skips taught the prediction nothing"), Scheduler.GetPredictedCostMs(0), 0.4375, 1e-12);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetSchedulerRandomFramesTest, "UpdateBudget.Scheduler.RandomFrameInvariants", UpdateBudgetTests::Flags)
 bool FUpdateBudgetSchedulerRandomFramesTest::RunTest(const FString& Parameters)
 {

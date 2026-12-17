@@ -56,6 +56,12 @@ STARTUP_MARGIN_SECONDS = 180.0  # generous allowance for engine start, spawning 
 
 COMMON_ARGS = ("-windowed -ResX=1280 -ResY=720 -nosound -unattended -traceautostart=0 "
                "-deterministic -FPS=60 -novsync -UBExit -csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd")
+# --realtime: the uncapped confirmation run of 01 section 7, with real frame deltas instead of the fixed step.
+FIXED_STEP_ARGS = "-deterministic -FPS=60 "
+# --insights: a traced run for an Unreal Insights drill-down, never a headline number (tracing and named events cost time,
+# 08 section 7). -trace= and -tracefile= are parsed in TraceAuxiliary.cpp:1952 and :1987; -statnamedevents turns the
+# cycle-stat scopes into timing events (LaunchEngineLoop.cpp:1759). The trace goes next to the capture in Raw.
+NO_TRACE_ARG = "-traceautostart=0"
 
 # Extra command-line arguments per benchmark configuration (02_System_Architecture.md section 9).
 CONFIGS = {
@@ -69,11 +75,16 @@ CONFIGS = {
     # Phase 7 stability: UB with ub.Enabled toggled every 10 s of the capture (live switches under load).
     "UBSW": "-ini:Engine:[ConsoleVariables]:ub.Enabled=1 -UBSwitchEvery=10",
 }
+# Phase 8 budget sweep: UB with ub.BudgetMs set the same way, before start-up (it is read every frame, so this simply
+# fixes it for the whole run). 0 ms = mandatory updates only, the least UB can spend while keeping its staleness bound;
+# 1 and 4 ms = half and double the default, the sweep 02 section 7 planned; 0.5 ms between 0 and 1 (09, Phase 8 finish).
+for _budget in ("0", "0.5", "1", "4"):
+    CONFIGS[f"UB-{_budget}ms"] = f"-ini:Engine:[ConsoleVariables]:ub.Enabled=1 -ini:Engine:[ConsoleVariables]:ub.BudgetMs={_budget}"
 
 # The first six exist in every capture; the UpdateBudget scheduler columns only in UB captures (csv_stats skips absent ones).
 SUMMARY_COLUMNS = ("GameThreadTime", "FrameTime", "RenderThreadTime", "GPUTime", "UpdateBudget/UpdatesRun", "UpdateBudget/MaxGapMs",
                    "UpdateBudget/UpdateMs", "UpdateBudget/MandatoryMs", "UpdateBudget/MandatoryRuns", "UpdateBudget/OverBudget", "UpdateBudget/NearMissed",
-                   "UpdateBudget/GameThread/RunFrame", "UpdateBudget/GameThread/Deadlines")
+                   "UpdateBudget/GameThread/RunFrame", "UpdateBudget/GameThread/Deadlines", "UpdateBudget/SortMs")
 
 
 def powershell(command: str) -> str:
@@ -153,7 +164,7 @@ def environment_record() -> dict:
         "power_plan": powershell("powercfg /getactivescheme"),
         "on_ac_power": powershell("(Get-CimInstance Win32_Battery | Select-Object -First 1).BatteryStatus") == "2",
         "resolution": "1280x720 windowed, default scalability",
-        "common_args": COMMON_ARGS,
+        "common_args": COMMON_ARGS,   # minus "-deterministic -FPS=60" when the batch ran with --realtime (see each run's command)
         "cpu_affinity": applied_mask(),
     }
 
@@ -173,7 +184,11 @@ def launch(name: str, config: str, agents: int, work: int | None, args) -> tuple
     if args.wave_at is not None:
         ub_args += f" -UBWaveAt={args.wave_at}"
     # One string, so -ExecCmds="..." reaches Unreal exactly as written.
-    command = f'"{EXE}" {COMMON_ARGS} {ub_args} {CONFIGS[config]}'.strip()
+    common = COMMON_ARGS.replace(FIXED_STEP_ARGS, "") if args.realtime else COMMON_ARGS
+    if args.insights:
+        trace_file = os.path.join(RAW_DIR, name + ".utrace")
+        common = common.replace(NO_TRACE_ARG, f'-trace=cpu,frame,bookmark -tracefile="{trace_file}" -statnamedevents')
+    command = f'"{EXE}" {common} {ub_args} {CONFIGS[config]}'.strip()
     if args.dry_run:
         print("DRY:", command)
         return command, 0, time.time(), 0.0
@@ -297,6 +312,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--cooldown", type=float, default=5.0)
     parser.add_argument("--label", default="")
     parser.add_argument("--no-prime", action="store_true")
+    parser.add_argument("--realtime", action="store_true",
+                        help="no fixed step (drop -deterministic -FPS=60): real frame deltas, for the uncapped confirmation run")
+    parser.add_argument("--insights", action="store_true",
+                        help="trace every run to Raw/<run>.utrace with named events on (a drill-down, not evidence)")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 

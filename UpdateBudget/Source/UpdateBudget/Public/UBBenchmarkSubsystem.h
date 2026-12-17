@@ -108,6 +108,7 @@ private:
 	double ArenaHalfExtent = 0.0;
 	bool bWaveSpawned = false;
 	int32 SwitchesRequested = 0;
+	bool bSwitchBehindReported = false;
 	int32 FramesSinceEnd = 0;
 
 	UPROPERTY(Transient)

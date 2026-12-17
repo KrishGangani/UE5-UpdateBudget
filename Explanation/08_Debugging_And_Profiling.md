@@ -11,7 +11,9 @@
 | A client updates twice in one frame | `ub.Debug 1`: in a frame where every client is due, updates equal clients. `dumpticks enabled`: in budgeted mode no brain's tick function may be listed | The `NoDoubleUpdate` and `LiveSwitch` tests (05 T4) reproduce the known ways it can happen |
 | A client stops updating | The registry count (`UpdateBudget/Clients` in the CSV, or the debug line) against the agents alive | `IsRegisteredWithBudget()` on the client; the lifetime tests cover streaming, re-registration and destruction during an update |
 | Staleness above the bound | `MaxGapMs` against `ubmaxstaleness` + one frame, per frame | `Tools/analyse_ub.py` checks every frame and every agent's end-of-run age (05 M5) |
-| UB slower than expected | `RunFrame` − `UpdateMs` in the CSV: the scheduler's own cost | Unreal Insights (§7) for what is inside it |
+| UB slower than expected | `RunFrame` − `UpdateMs` in the CSV: the scheduler's own cost. `Deadlines` and `SortMs` split it into the significance loop and the ordering | Unreal Insights (§7) for what is inside it; `Tools/analyse_matrix.py` tabulates all four per configuration (05 M9) |
+| Agents freeze under `playersonly` | Expected in both modes since the finish: the scheduler applies the engine's viewports-only rule (02 §8). A client with `bTickInEditor`, or whose owner overrides `ShouldTickIfViewportsOnly`, keeps updating | `UpdateBudget/Deferred` stays near 0 and `UpdatesRun` drops: frozen clients are counted as skipped, not deferred (05 P1) |
+| Agents behave differently from the every-frame run | `Tools/check_behaviour.py <batch>` (SC6): position error, patrol-time drift and first-alert delay per agent against the batch's first B0 run (05 M7) | A drift above 0.1 ms is a bug in the time contract (05 P5); a large position error with no drift means an agent went staler than its bound (SC2) |
 | The budget seems ignored | `MandatoryMs` > `BudgetMs`: the staleness bound forced the overrun (SC1); otherwise the predictions were too low | 02 §12 items 1, 2 and 9: the budget is soft, mandatory work beats it, and spare budget is used on purpose |
 | A run's mode or settings are in doubt | The begin-play log lines (§2) and the capture's metadata (`ubmode`, `ubmaxstaleness`, `ubbaseline`) | — |
 
@@ -19,7 +21,7 @@
 
 | Category | Where | Lines worth knowing |
 |---|---|---|
-| `LogUpdateBudget` | The subsystem (05 P6b) | `<Budgeted\|Native> mode (ub.Enabled n). Budget … ms (settings …, ub.BudgetMs …), n categories. Update timer resolution: … ns.` once per world; a **warning** for each inverted category; `Switched to … mode at … s, n clients.` at a live switch; a **warning** once per class and world for a Blueprint client that implements Event Tick (05 P6e) |
+| `LogUpdateBudget` | The subsystem (05 P6b) | `<Budgeted\|Native> mode (ub.Enabled n). Budget … ms (settings …, ub.BudgetMs …), n categories. Update timer resolution: … ns. Set up in … us.` once per world (the last number is the subsystem's own set-up time, SC7); a **warning** for each inverted category; `Switched to … mode at … s, n clients.` at a live switch; a **warning** once per class and world for a Blueprint client that implements Event Tick (05 P6e) |
 | `LogUBBench` | The benchmark director (05 G3) | `Spawned n agents (seed s) in … ms; start-position hash 0x…`, `BenchStart at …`, `Wave: …`, `BenchEnd after …`, `Run report written: …`. Errors for invalid run settings or a failed spawn |
 | `LogUBBaseline` | The B2/B3 driver (05 G4) | `Baseline B2 active: bands … / … cm, intervals … / … / … s.`, and errors for an unknown value or a missing Significance Manager |
 | `LogConfig` | The engine | `CVar [[ub.Enabled:1]] deferred - dummy variable created`: the `-ini:` value arrived before the plugin registered the cvar, and was taken over (`ConfigUtilities.cpp:424`, 09 S5-d) |
@@ -59,15 +61,15 @@ Neither is ever on in a benchmark: the text and the points are built only when t
 
 **How a benchmark capture is made.** The game opens and closes the capture window itself: `CSV_EVENT(UBBench, "BenchStart")` and `"BenchEnd"`, with `-csvStartOnEvent=BenchStart -csvStopOnEvent=BenchEnd` on the command line (05 G3, M3). By hand, `csvprofile start` and `csvprofile stop` (or `csvprofile frames=N`) do the same from the console (`CsvProfiler.cpp:1118`, options at `:1059–1077`).
 
-**The columns.** Every capture has `UpdateBudget/Clients`, `UpdatesRun` and `MaxGapMs`. A budgeted capture adds the scheduler's numbers (`UpdateMs`, `BudgetMs`, `MandatoryRuns`, `MandatoryMs`, `Deferred`, `OverBudget`, `NearClients`, `NearMissed`), the timing columns `UpdateBudget/GameThread/RunFrame` and `.../Deadlines`, and the metadata `ubmode` and `ubmaxstaleness`. B2/B3 captures add `UBBaseline/GameThread/Register`, `.../Retune` and `UBBaseline/IntervalChanges`. Timing columns include the thread name, so list a capture's last header row before writing analysis code (07).
+**The columns.** Every capture has `UpdateBudget/Clients`, `UpdatesRun` and `MaxGapMs`. A budgeted capture adds the scheduler's numbers (`UpdateMs`, `BudgetMs`, `MandatoryRuns`, `MandatoryMs`, `Deferred`, `OverBudget`, `NearClients`, `NearMissed`, and since the finish `SortMs`, the policy's ordering time), the timing columns `UpdateBudget/GameThread/RunFrame` and `.../Deadlines`, and the metadata `ubmode` and `ubmaxstaleness`. B2/B3 captures add `UBBaseline/GameThread/Register`, `.../Retune` and `UBBaseline/IntervalChanges`. Timing columns include the thread name, so list a capture's last header row before writing analysis code (07).
 
 How to read them together:
-- **`RunFrame` − `UpdateMs`** is the scheduler's own cost per frame: deadlines, sort and timer reads.
+- **`RunFrame` − `UpdateMs`** is the scheduler's own cost per frame: deadlines, sort and timer reads. **`Deadlines`** and **`SortMs`** are two of its parts; the rest is the timer reads and the loop.
 - **`MandatoryMs` > `BudgetMs`** on an `OverBudget` frame means the staleness bound forced the overrun. Otherwise the predictions were too low (SC1).
 - **`MaxGapMs`** above `ubmaxstaleness` + one frame is a staleness violation (SC2).
 - **`NearMissed`** above 0 is a near client not updated in its frame (SC3).
 
-`Tools/csv_stats.py` computes the statistics (05 M2), `Tools/analyse_baselines.py <batch>` answers H1, H4 and H6 (05 M4), `Tools/analyse_ub.py <batch>` checks SC1–SC3 into `Benchmarks/Summaries/<batch>_ub_check.md` (05 M5), and `Tools/check_stability.py <batch>` checks every frame of any capture for double updates, staleness, mode switches and drift (05 M6).
+`Tools/csv_stats.py` computes the statistics (05 M2), `Tools/analyse_baselines.py <batch>` answers H1, H4 and H6 (05 M4), `Tools/analyse_ub.py <batch>` checks SC1–SC3 into `Benchmarks/Summaries/<batch>_ub_check.md` (05 M5), and `Tools/check_stability.py <batch>` checks every frame of any capture for double updates, staleness, mode switches and drift (05 M6). Since the finish: `Tools/check_behaviour.py <batch>` checks SC6 (05 M7), `Tools/editor_cost.py <Tests.log> <label>` turns the SC7 cost tests' log into a summary (05 M8), and `Tools/analyse_matrix.py <batch> [--charts]` gives SC4, SC5, the cost breakdown and the two charts (05 M9).
 
 ## 7. Unreal Insights
 
@@ -75,9 +77,12 @@ How to read them together:
 
 **Seeing this project's scopes.** `SCOPE_CYCLE_COUNTER` scopes (`RunFrame`, `Deadlines`) become Insights timing events only while named events are on (`Stats.h:562`, `:586`; off by default, `CoreGlobals.cpp:453`). `stats.NamedEvents on` (`CoreMisc.cpp:548–551`) or `stat NamedEvents` (`UnrealEngine.cpp:2628`) turns them on. Named events cost time themselves, so a run with them on is for looking, not for numbers.
 
-**What Phase 8 looks at** (results go here and in 09, with the trace files' names): the tick manager's cooling-down list in B2/B3 (H6), the scheduler's sort and deadline loop at N = 4,000 (02 §12 items 5 and 6), and where a frame's game-thread time goes in each configuration.
+**What Phase 8 looks at** (results go here and in 09, with the trace files' names): the tick manager's cooling-down list in B2/B3 (H6), the scheduler's sort and deadline loop at N = 4,000 (02 §12 items 5 and 6), and where a frame's game-thread time goes in each configuration. *In the finish the sort and deadline costs were measured with the always-on CSV columns `SortMs` and `Deadlines` in every UB run of the matrix instead of a separate traced run, because a trace with named events on changes the costs it measures (above); see 09 Phase 8 finish and 11.*
 
 ## 8. Tests as debugging tools
+
+`Tools\run_tests.bat UpdateBudget.Cost` runs the two SC7 measurements (spawn cost with a control actor, and 11 PIE starts) in the Development editor; their numbers are in the log lines that start with `SC7` (05 T8).
+
 
 `Tools\run_tests.bat UpdateBudget.Lifetime` (or any name prefix) runs one suite headless and exits with its verdict (05 A8). Each lifetime test reproduces one way the engine can change a component under the scheduler: destroying, spawning or re-registering during an update, streaming removal, a live switch requested inside an update, and world teardown (05 T4). When a bug is suspected, the fastest check is often a new test in that file: a real world, a few clients, exact frame counts. For the policy itself, `Scheduler.RandomFrameInvariants` checks every rule on 2,000 random frames and reports the first frame that breaks one, with its seed fixed so it reproduces (05 T3b).
 

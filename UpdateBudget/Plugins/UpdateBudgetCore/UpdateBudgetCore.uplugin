@@ -20,6 +20,11 @@
 			"Name": "UpdateBudgetCore",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
+		},
+		{
+			"Name": "UpdateBudgetCoreEditorTests",
+			"Type": "Editor",
+			"LoadingPhase": "Default"
 		}
 	]
 }

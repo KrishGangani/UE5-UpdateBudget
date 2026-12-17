@@ -52,6 +52,12 @@ void UUBDemoBrainComponent::OnBudgetedUpdate(float DeltaSeconds)
 	{
 		State = NewState;
 		++StateChanges;
+		// The first alert episode, for SC6: how late did this update rate notice the player, compared with every frame?
+		double& FirstTime = (NewState == EUBBrainState::Alert) ? FirstAlertTime : FirstAlertEndTime;
+		if (FirstTime < 0.0)
+		{
+			FirstTime = GetLastUpdateTime();
+		}
 	}
 
 	// Act: one transform update per call (location and rotation together).

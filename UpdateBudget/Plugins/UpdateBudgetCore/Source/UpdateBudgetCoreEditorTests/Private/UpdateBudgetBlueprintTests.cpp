@@ -1,12 +1,12 @@
-// UpdateBudgetCore - S8: the Blueprint event's cost per call, measured on a real Blueprint built in code.
-// Editor builds only (it needs the Blueprint compiler). Run: Tools\run_tests.bat UpdateBudget.Blueprint
+// UpdateBudgetCoreEditorTests - S8: the Blueprint event's cost per call, measured on a real Blueprint built in code.
+// It needs the Blueprint compiler, so it lives in this Editor module. Run: Tools\run_tests.bat UpdateBudget.Blueprint
 //
 // Numbers come from an editor Development build in a headless editor, timed in a tight loop: they price one call
 // against another on this machine and are not a benchmark result (01 section 7).
 
-#include "Tests/UpdateBudgetTestFlags.h"
+#include "UpdateBudgetEditorTestTypes.h"
 
-#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#if WITH_DEV_AUTOMATION_TESTS
 
 #include "EdGraph/EdGraph.h"
 #include "EdGraphSchema_K2.h"
@@ -18,7 +18,6 @@
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/AutomationCommon.h"
-#include "Tests/UpdateBudgetTestTypes.h"
 #include "UObject/Stack.h"
 
 namespace UpdateBudgetBlueprintTests
@@ -51,7 +50,7 @@ namespace UpdateBudgetBlueprintTests
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetBlueprintEventCostTest, "UpdateBudget.Blueprint.EventCost", UpdateBudgetTests::EditorFlags)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FUpdateBudgetBlueprintEventCostTest, "UpdateBudget.Blueprint.EventCost", UpdateBudgetEditorTests::Flags)
 bool FUpdateBudgetBlueprintEventCostTest::RunTest(const FString& Parameters)
 {
 	using namespace UpdateBudgetBlueprintTests;
@@ -134,4 +133,4 @@ bool FUpdateBudgetBlueprintEventCostTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#endif // WITH_DEV_AUTOMATION_TESTS

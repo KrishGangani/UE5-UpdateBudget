@@ -53,6 +53,7 @@ D:\UNREAL PORTFOLIO\P01_UpdateBudget\UpdateBudget\          ← the UE project
 ├── UpdateBudget.uproject
 ├── Source\UpdateBudget\{Public,Private}\                    ← game module: demo + benchmark only
 ├── Plugins\UpdateBudgetCore\Source\UpdateBudgetCore\{Public,Private}\   ← the reusable system
+├── Plugins\UpdateBudgetCore\Source\UpdateBudgetCoreEditorTests\Private\  ← tests that need the editor (since the finish)
 └── Config\  Content\
 D:\UNREAL PORTFOLIO\P01_UpdateBudget\Tools\                  ← Python stats + run scripts (not part of the UE project)
 ```
@@ -60,6 +61,7 @@ D:\UNREAL PORTFOLIO\P01_UpdateBudget\Tools\                  ← Python stats + 
 | Module | Type | Responsibility | Depends on |
 |---|---|---|---|
 | `UpdateBudgetCore` (plugin) | Runtime | Scheduling policy, registry, tick function, settings, cvars, telemetry | `Core`, `CoreUObject`, `Engine`, `DeveloperSettings` |
+| `UpdateBudgetCoreEditorTests` (plugin, 2026-12-17) | Editor | The tests that need the editor: the S8 Blueprint cost test and SC7's PIE start test. Never in a packaged game | `UpdateBudgetCore`, `UnrealEd`, `BlueprintGraph` |
 | `UpdateBudget` (primary game module) | Game | Demo agents, workload spawner, baseline drivers (B2/B3), benchmark director | `UpdateBudgetCore`, `SignificanceManager` (B3 only) |
 | `Tools\` | Python | CSV statistics (median, p95, p99), correctness comparison, run orchestration | — |
 
@@ -147,16 +149,16 @@ sequenceDiagram
   participant P as FUpdateBudgetScheduler
   participant C as UBudgetedUpdateComponent
   TT->>TF: ExecuteTick(DeltaTime)
-  TF->>S: RunFrame(DeltaTime)
+  TF->>S: RunFrame(DeltaTime, TickType)
   S->>S: 1. significance → MaxStaleness → Deadline (dense loop over States)
   S->>P: 2. Run(States, NextFrameTime, BudgetMs, RunClient)
   P->>P: mandatory = Deadline < NextFrameTime
   loop mandatory, then earliest deadline first while budget allows
-    P->>S: RunClient(i): IsValid guard, timer around RunUpdate
+    P->>S: RunClient(i): IsValid and playersonly guards, timer around RunUpdate
     S->>C: RunUpdate() → OnBudgetedUpdate(Now − LastUpdate)
     C-->>S: returns (elapsed measured)
   end
-  P-->>S: frame stats (spent, runs, mandatory, over budget)
+  P-->>S: frame stats (spent, runs, skipped, mandatory, over budget, sort time)
   S->>S: 3. remove entries nulled during the loop, add the clients registered during it
   Note over S: after TG_PostPhysics, the subsystem's own Tick
   S->>S: 4. CSV stats, OnFrameStats
@@ -174,6 +176,7 @@ NumMandatory = count of the prefix with Deadline < NextFrameTime   // waiting a 
 for k, i in Order:
     if k >= NumMandatory and Spent + Predicted[Category[i]] > Budget: break   // don't start work that won't fit
     Cost = RunClient(i)                                     // measured; negative or non-finite counts as 0
+    if Cost is none: Skipped += 1; continue                 // not run (invalid, or frozen by playersonly): learns nothing
     Predicted[Category[i]] += Alpha * (Cost - Predicted)    // EWMA, like the ABA's smoothed work-unit cost
     Spent += Cost                                           // mandatory runs may overrun the budget: counted
 ```
@@ -186,7 +189,7 @@ One sort gives both sets: after sorting, the mandatory clients are exactly the p
 
 | Setting | Default | Reasoning |
 |---|---|---|
-| `BudgetMs` | 2.0 ms | About 12% of a 60 fps frame (16.67 ms), leaving room for physics, animation and UI. The benchmark sweeps 1, 2 and 4 ms |
+| `BudgetMs` | 2.0 ms | About 12% of a 60 fps frame (16.67 ms), leaving room for physics, animation and UI. The Phase 8 matrix swept 0, 0.5, 1, 2 and 4 ms against the baselines (09, Phase 8 finish) |
 | Near / far distance | 15 m / 60 m | The demo arena scale. Tunable per category |
 | Near max staleness | 0 s | What the player is looking at never stutters |
 | Far max staleness | 0.5 s | Within human-like reaction times; usually invisible at distance. Expressed in **seconds**, so it doesn't depend on frame rate (`01b` §5) |
@@ -208,6 +211,8 @@ One sort gives both sets: after sorting, the mandatory clients are exactly the p
 | **The native tick comes back in budgeted mode** (S5) | Re-registering a component re-enables its tick when `bStartWithTickEnabled` is set, and `Activate()` enables it. The mode therefore sets `bStartWithTickEnabled` too, `OnRegister` re-joins a re-registered component, and `TickComponent` switches a re-enabled tick off again without updating | `ActorComponent.cpp:1747`, `2819`; `Actor.cpp:6443–6451`; test `NoDoubleUpdate` |
 | **The world ends in the middle of a frame** (S5) | Can't happen: ending PIE is queued and runs after the world tick, and travel runs before it (between frames). The worst case is a frame with deferred changes followed directly by the world's end | `PlayLevel.cpp:1400–1404`, `EditorEngine.cpp:2463, 2507`; `GameEngine.cpp:1893, 1901`; test `WorldTeardown` |
 | **The mode changes while the world runs** (S7) | The cvar callback only marks the switch pending; it is applied after the tick manager's `EndFrame`, so no tick group of that frame can run a client a second time. The client records gameplay's tick choices (`SetComponentTickEnabled`) in every mode and gets them back when it returns to native | `LevelTick.cpp:1886`, `1906`; `TickTaskManager.cpp:1652–1656`; tests `LiveSwitch`, `LiveSwitchKeepsTickState` |
+| **`playersonly` freezes the world except player-driven actors** (Phase 9 finding, fixed 2026-12-17) | The world then ticks `LEVELTICK_ViewportsOnly`, and the engine runs a component's tick only if it ticks in editor or its owner ticks in viewports-only mode. `RunFrame` gets the tick type and `RunClient` applies the same rule, so both modes freeze the same clients; a frozen client counts as skipped, not as run | `LevelTick.cpp:1613–1616`; `Actor.h:4887–4888`; test `PlayersOnly` |
+| **"Two updates in one frame" must mean one engine frame** (Phase 9 finding, fixed 2026-12-17) | `RepeatUpdates` compares the engine frame number of the client's last update (`GFrameCounter`), not world times, which stand still while paused | `CoreGlobals.h:532`; test `TickWhenPausedIsNotARepeat` |
 | Registration before the subsystem exists | Can't happen: `OnWorldBeginPlay` runs before any actor's `BeginPlay`. If a client is registered before the mode is read, `OnWorldBeginPlay` applies the mode to it | `01b #7` |
 | The Significance Manager is missing in `Initialize` (B3), and is gone by `Deinitialize` | The B3 driver checks for it in `OnWorldBeginPlay`. It unregisters each agent in `HandleAgentEndPlay` (bound to the agent's `OnEndPlay`) and everything left in `OnWorldEndPlay`, while the manager still exists | `01b #10`; `06` §17 |
 | A hot loop touching UObjects | Policy loops read only `FBudgetClientState`. UObjects are touched only for chosen updates and significance (owner location) | H5 |
@@ -267,12 +272,12 @@ The workload must be identical across B0–B3 and UB. So **the same `OnBudgetedU
 6. **v1 uses a full sort.** O(N log N) per frame is measured at N = 4,000 before anything smarter replaces it.
 7. **Registrations made inside the update loop take effect next frame** (S5). Natively, a tick function registered during a tick group runs in a later group of the same frame (`EngineBaseTypes.h:335–341`); in budgeted mode the add waits until the loop ends. So a client spawned inside another client's update gets its first update one frame later than natively. A client that another client **re-registers** (`ReregisterComponent`) inside its update misses one frame; its staleness can then reach its bound plus two frames, once (S5 code review). Restoring its slot would need the old index after `Unregister` has cleared it, which isn't worth the complexity for a case this rare. The benchmark spawns its wave from the director's tick, outside the loop, so it isn't affected.
 8. **The native tick controls don't steer the scheduler** (S5; the list was completed after the S5 code review; since S7 gameplay's choices are kept and come back with native mode). In budgeted mode the scheduler decides when a client updates, so these change nothing there although they stop or slow a native component: `Deactivate()` and `SetComponentTickEnabled(false)` (`ActorComponent.cpp:2826–2835`, `1755–1761`), `TickInterval`, the owner's `SetActorTickEnabled`, and `bTickEvenWhenPaused` (the scheduler's tick function doesn't tick while paused, `FTickFunction` default, `TickTaskManager.cpp:2364`). To stop a client's updates, end play or unregister it. `Activate()` is handled: it can't cause a double update.
-9. **The budget is a target, not only a cap** (S6). After the mandatory clients the policy keeps running clients in deadline order while the predicted cost fits (§2), so with spare clients it spends close to the whole budget every frame, and clients are updated more often than their staleness limits require. That is the design's goal 1 ("near a configured budget"). Spending less means a smaller budget; the Phase 8 sweep (1 / 2 / 4 ms) measures the trade-off.
+9. **The budget is a target, not only a cap** (S6). After the mandatory clients the policy keeps running clients in deadline order while the predicted cost fits (§2), so with spare clients it spends close to the whole budget every frame, and clients are updated more often than their staleness limits require. That is the design's goal 1 ("near a configured budget"). Spending less means a smaller budget; the Phase 8 sweep (0 / 0.5 / 1 / 2 / 4 ms, 09 Phase 8 finish) measures the trade-off.
 10. **Significance uses last frame's camera** (S6). Cameras update after all tick groups (`LevelTick.cpp:1828–1847`), so after a camera cut the deadlines lag by one frame. The brains and the B2/B3 drivers read the same cached view, so every configuration sees the same lag.
 11. **SC3 checks the mechanism, not the significance** (S6 code review). With the default near max staleness of 0, a client with significance 1 is always mandatory, so `NearMissed` stays 0 by construction; it would catch a bug in the mandatory path or a non-zero near setting, not a client that became near in the same frame (item 10).
 12. **A Blueprint client's Event Tick runs only natively** (S8). It is warned about, not prevented: refusing it would need a check in the Blueprint compiler, which means an editor module. The fix for a user is to move the logic into the Budgeted Update event, which runs in every mode.
 
-## 13. Changes from the initial draft (2026-11-19 → 2026-11-21)
+## 13. Changes from the initial draft (2026-11-19 → 2026-12-17)
 
 | Change | Why |
 |---|---|
@@ -311,6 +316,12 @@ The workload must be identical across B0–B3 and UB. So **the same `OnBudgetedU
 | `OnFrameStats` carries the frame report, which is also the accumulator (S7 simplify) | The CSV, the debug line and listeners read the same numbers |
 | Clients are `Blueprintable`, with the Budgeted Update event; the "has a Blueprint update" flag is cached in `OnRegister` (S8; `OnRegister` from the code review) | Prototyping in Blueprint (§10). The flag keeps native classes off `ProcessEvent`; caching it at registration makes it right before any update can run |
 | A warning, once per class and world, for a Blueprint client with Event Tick, raised in `Register` in every mode (S8: the code review found the gap, simplify moved the warning) | Event Tick runs only natively, so such a client does different work in the two modes (§9) |
-| Editor builds of the runtime module link `UnrealEd` and `BlueprintGraph`, for the S8 test (S8) | The test builds a Blueprint in code. Packaged games don't link them. A separate editor-only test module would be cleaner and is a follow-up |
+| Editor builds of the runtime module link `UnrealEd` and `BlueprintGraph`, for the S8 test (S8) | The test builds a Blueprint in code. Packaged games don't link them. A separate editor-only test module would be cleaner and is a follow-up. **Done in the finish (2026-12-17):** `UpdateBudgetCoreEditorTests` holds the editor-only tests, and the runtime module links no editor module (§3) |
 | No tick-group setting (S6) | The native baselines tick in `TG_PrePhysics`; a configurable group could only make the comparison unfair |
 | Lifetime tests run in the engine's own `FTestWorldWrapper` (S5) | It is what Epic's tick tests use (`Plugins/Tests/RuntimeTests/.../EngineRuntimeTests.cpp:159–162`): a game instance and game mode, so `GameMode->StartPlay` really dispatches actor `BeginPlay`, and `GFrameCounter` advances after every tick (`AutomationCommon.cpp:220–235`). A hand-built world without a game mode gets the subsystems' `OnWorldBeginPlay` but no actor `BeginPlay` (`World.cpp:6165–6179`); `AWorldSettings::NotifyBeginPlay` would dispatch it (`WorldSettings.cpp:363–379`), but the wrapper takes the real path |
+| `FRunClient` returns `TOptional<double>`; a client that didn't run is counted as `Skipped` (finish, Phase 9 finding) | Before, a skipped entry returned 0 ms: it counted as a run and pulled its category's cost prediction towards 0, so the next frames could start more work than fits. `MandatoryRuns` is counted where the run happens for the same reason |
+| `RunFrame` takes the tick type; `playersonly` freezes the same clients in both modes (finish, Phase 9 finding) | One behaviour in every configuration (§9): before, budgeted clients kept updating under `playersonly` while native ones froze |
+| `RepeatUpdates` compares engine frame numbers (finish, Phase 9 finding) | World time stands still while paused, so a client that ticks when paused looked like a double update every frame |
+| The scheduler times its own ordering (`SortMs`), and the subsystem its set-up (finish) | Phase 8 needs the policy's own cost to decide the deferred optimisations (§12 items 5 and 6) with data, and SC7 needs the system's share of a world start |
+| The brain records its first alert and alert-end times; the report carries the patrol parameters (finish) | SC6's objective test: positions, time drift and state-transition delays against an every-frame reference (01 §6.4) |
+| The director allows one live switch per frame and fails a run whose schedule falls behind (finish, Phase 9 finding) | A switch period shorter than a frame made the director and the analysis disagree on the switch count |

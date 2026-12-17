@@ -49,6 +49,14 @@ public:
 	EUBBrainState GetState() const { return State; }
 	int32 GetStateChanges() const { return StateChanges; }
 
+	/** World time of the update that first saw the player (Patrol -> Alert), and of the update that first lost it again; -1 if none (SC6). */
+	double GetFirstAlertTime() const { return FirstAlertTime; }
+	double GetFirstAlertEndTime() const { return FirstAlertEndTime; }
+
+	/** The patrol circle's radius (cm) and angular speed (rad/s), written into the run report so SC6's analysis assumes neither. */
+	float GetPatrolRadius() const { return PatrolRadius; }
+	float GetPatrolAngularSpeed() const { return PatrolAngularSpeed; }
+
 protected:
 	//~ Begin UBudgetedUpdateComponent
 	virtual void OnBudgetedUpdate(float DeltaSeconds) override;
@@ -87,6 +95,8 @@ private:
 	double PatrolTime = 0.0;
 	EUBBrainState State = EUBBrainState::Patrol;
 	int32 StateChanges = 0;
+	double FirstAlertTime = -1.0;
+	double FirstAlertEndTime = -1.0;
 
 	/** Result of the compute step, stored so the optimiser cannot remove the work. */
 	float ComputeSink = 0.f;

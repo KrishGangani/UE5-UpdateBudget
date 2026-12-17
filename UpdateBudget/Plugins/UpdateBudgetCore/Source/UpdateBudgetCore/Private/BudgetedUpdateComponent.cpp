@@ -2,6 +2,7 @@
 
 #include "BudgetedUpdateComponent.h"
 
+#include "CoreGlobals.h"
 #include "Engine/World.h"
 #include "UpdateBudgetSubsystem.h"
 
@@ -132,11 +133,13 @@ void UBudgetedUpdateComponent::RunUpdate()
 
 	const double PreviousUpdateTime = LastUpdateTime;
 	LastUpdateTime = World->GetTimeSeconds();
+	const bool bSameFrameAsPrevious = (LastUpdateFrame == GFrameCounter);
+	LastUpdateFrame = GFrameCounter;
 
 	// Reported in every mode, at the same cost, so updates and staleness are measured fairly (02 section 9).
 	if (UUpdateBudgetSubsystem* Current = Subsystem)
 	{
-		Current->RecordUpdate(*this, PreviousUpdateTime);
+		Current->RecordUpdate(*this, PreviousUpdateTime, bSameFrameAsPrevious);
 	}
 
 	const float DeltaSeconds = static_cast<float>((PreviousUpdateTime < 0.0) ? 0.0 : LastUpdateTime - PreviousUpdateTime);
