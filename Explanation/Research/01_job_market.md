@@ -403,9 +403,8 @@ Tag rules worth knowing:
 5. **Aggregator text is summarised.** For aggregator pages (marked), a summarising fetch tool returned the content. Quotes from those pages are close to verbatim but may be trimmed. Two (E5, I3) were explicitly paraphrased. All ATS-API text was verbatim.
 6. **Blocked or unreadable pages.** epicgames.com, Microsoft Careers, EA's gr8people and showbizjobs returned 403 or "not found". Microsoft studios (The Coalition, Halo Studios, Ninja Theory) are covered only by closed postings on aggregators.
 7. **Translations.** R5 is in Chinese (translated by me). U11 is French, summarised in English by the fetch tool. WB2 and P1 are bilingual, and the English text was used.
-8. **One aggregator page carried hidden instructions aimed at AI tools** (jobright, E5). They were ignored, and only the job data was used.
-9. **Studio volatility.** Search snippets (not verified here) reported a proposed Ninja Theory closure (Oct 2026) and a cancellation at Haven Studios (Nov 2026). Hiring signals can change quickly.
-10. **Scope.** Rendering, backend and pure ML roles were excluded, except where gameplay-adjacent (K3 platform performance, U9 simulation middleware).
+8. **Studio volatility.** Search snippets (not verified here) reported a proposed Ninja Theory closure (Oct 2026) and a cancellation at Haven Studios (Nov 2026). Hiring signals can change quickly.
+9. **Scope.** Rendering, backend and pure ML roles were excluded, except where gameplay-adjacent (K3 platform performance, U9 simulation middleware).
 
 ---
 
