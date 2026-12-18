@@ -2,7 +2,7 @@
 
 > *"This was the problem. This was my investigation. This was my solution. These were my technical decisions. This was how I measured the results."*
 
-**Status (2026-12-18):** all ten phases are done, including the Phase 8 finish (the full matrix with a budget sweep, SC5–SC7) and the Phase 9 fixes. The measured results and the verdict for every success criterion are in the [README](../README.md) and in [09](09_Testing_And_Benchmarks.md). The sections below are the plan written in Phase 1; where the result differs from the plan (for example, no demo video was recorded), the README says so.
+**Status (2026-12-18):** all ten phases are done, including the Phase 8 finish (the full matrix with a budget sweep, SC5–SC7) and the Phase 9 fixes. The measured results and the verdict for every success criterion are in the [README](../README.md) and in [09](09_Testing_And_Benchmarks.md). The sections below are the plan written in Phase 1; where the result differs from the plan, the README says so. The demonstration was made as Showcase media (README "Showcase"; 08 §10): a 4K cinematic and a real-time 1440p60 recording of the debug view switching between native ticks and UpdateBudget. It differs from the plan below: no on-screen budget graph or spawn wave, and at the 2 ms budget distant agents stay green, because each is updated about every 0.1 s.
 
 ---
 

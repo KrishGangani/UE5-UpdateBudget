@@ -732,5 +732,42 @@ Run job `20261218_031405_89bc07` (`run_bench.py --insights`: B2 and UB at 1 ms, 
 
 **What remains impossible or not done, with evidence:**
 - **The Test configuration**: the launcher engine refuses it (Phase 4, F-3a); headline numbers stay packaged Development.
-- **The demo video**: not recorded (owner's decision in Phase 10); the debug view exists (08 §4).
+- **The demo video**: not recorded in Phase 10 (owner's decision); made afterwards as Showcase media ("Showcase media" below), which shows the system but measures nothing.
 - **The switch-behind error path** is reviewed, not exercised by a run (it needs a sub-frame switch period).
+
+### Showcase media (2026-12-18; media only, no measurement)
+
+A cinematic lantern scene built from CC0 art, with the bench agent (`AUBDemoAgent`) as 4,000 lanterns placed by `AUBShowcaseSpawner` (05 G5, Part S). It exists to show the system; **no number in this project comes from it**. Every caption quotes the bench batches above.
+
+**The bench project was left as it was.** The bench map, bench configs and the `Build\` package are untouched (`git diff Config/` is empty; `Build\` keeps its 2026-11-20 folder date). The Showcase content is git-ignored (`UpdateBudget/Content/Showcase/`, `UpdateBudget/ArtSource/`, `Build_Showcase/`). The only code added to the game module is the spawner, so after it both targets were rebuilt and the tests and smoke run were repeated:
+
+| Check | Queue job | Result |
+|---|---|---|
+| Build editor + game with the spawner | `20261218_033830_64ac50`, `20261218_033838_44629c` | ok |
+| A first attempt listed four editor plugins in the `.uproject`; tests and smoke passed (`20261218_043330_8c6dec`, `20261218_043357_b465ad`) but the Showcase cook failed (`20261218_043404_0c2e4a`, exit 25, Movie Render Queue's editor widgets) | | `.uproject` reverted to its committed state; plugins enabled per process instead (05 S3, 07) |
+| Rebuild editor + game, `.uproject` as committed | `20261218_043603_e85b41`, `20261218_043606_b950bb` | ok |
+| Automation tests | `20261218_043608_502e48` | ok, exit 0 (25.7 s) |
+| Packaged smoke run | `20261218_043634_eb4419` | ok, exit 0 (6.9 s) |
+
+**Scene decisions made by looking at renders** (preview renders at 1080p, one sample, queue jobs `20261218_035443` to `20261218_041457`; and two panorama renders, one camera at eight yaws):
+- The sky light first had its own rotated HDRI cubemap; the water showed a bright glow where the sky behind was dark, and changing the dome's yaw barely moved it. The sky light now captures the sky dome in real time, so light, reflections and sky agree.
+- A cliff scan at 2.5× read as a box on the horizon and a flat land plane as a grey slab: both removed. The sky's yaw (−179°) was chosen from the panoramas.
+- Water ripple strength 0.3 → 0.12 → 0.08; exposure −2.5 (0 burned out the sky).
+- A debug test render (`20261218_040656_5be6de`, `ub.Debug 2`) had no green or red pixel: Movie Render Queue can't show the debug view (08 §4).
+
+**Renders and package:**
+
+| Output | Queue job | Result |
+|---|---|---|
+| 7 stills, 3840×2160, 16 temporal samples, 96 warm-up frames | `20261218_041602_64f3fc` | ok, 1,038 s |
+| `Build_Showcase` package (live map only) | `20261218_043650_21a6a1` failed (`-CookOutputDir` vs IoStore staging, 07); `20261218_043745_c6e4fd` ok (50.4 s, 0 errors, 0 warnings); `20261218_045324_10c6bb` ok after the live-camera fix | 1.3 GB, git-ignored |
+| Capture tests | `…043850`, `…043909`, `…044212` refused (exit 4: wrong window size); `…044443` recorded a stretched 3840×2000 image and the player-start view; `20261218_045400_03ea8f` ok after the DPI and binding fixes | see 08 §10 |
+| Real-time capture, 80 s | `20261218_045537_a69563` | ok: 2560×1440, 60 fps, 4,800 frames; 1,506 repeated frames (game below 60 fps under capture, 08 §10) |
+| 6 camera moves, 3840×2160, 4 temporal samples (1,530 frames) | `20261218_045729_cedfb7` | ok, 6,907 s (about 4.1 s per frame) |
+
+**The two videos** (made by `make_videos.py` from the frames above; checked with ffprobe):
+
+| File | ffprobe | Checks |
+|---|---|---|
+| `UpdateBudget_Cinematic_4K.mp4` | H.264 High, 3840×2160, yuv420p, 30 fps, 2,004 frames, 66.800 s; AAC LC 48 kHz stereo | `moov` box at the start (`+faststart`); no title, artist or comment tags (`-map_metadata -1`); audio peak −3.8 dB, mean −21.7 dB; frames checked at 9 points (title, each move, both debug clips, end card) |
+| `UpdateBudget_Performance_1440p60.mp4` | H.264 High, 2560×1440, yuv420p, 60 fps, 4,800 frames, 80.000 s; AAC LC 48 kHz stereo | `moov` at the start; no metadata tags; mode labels checked against the logged switch times at three points; 1,506 repeated frames inherited from the capture (08 §10) |

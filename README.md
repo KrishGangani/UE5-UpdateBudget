@@ -70,7 +70,20 @@ The staleness bound holds up to N = 10,000 (one functional run per N, Phase 8 fa
 
 ## Recorded demonstration
 
-Not recorded (skipped by the owner's decision). The debug view (`ub.Debug 2`) tints every agent by how recently it was updated ([08](Explanation/08_Debugging_And_Profiling.md)).
+Two videos and 15 screenshots of a **Showcase** scene (below). The debug view (`ub.Debug 2`) is in the real-time recording: one point per agent, green when just updated, shading towards red as it nears its staleness limit ([08 §4, §10](Explanation/08_Debugging_And_Profiling.md)).
+
+## Showcase
+
+![4,000 lanterns at dusk, each one a benchmark agent](Media/Screenshots/Annotated/01_waterline_annotated_web.jpg)
+
+![The debug view under UpdateBudget, real-time frame of the packaged build](Media/Screenshots/Annotated/06_debug_budgeted_annotated_web.jpg)
+
+![The pier at blue hour](Media/Screenshots/Raw/03_pier_web.jpg)
+
+- **What it is:** a lake at blue hour with 4,000 of the bench agents (`AUBDemoAgent`) drawn as lanterns. They patrol and run their update logic, on the same scheduler, with the same code as the bench. Placed by `AUBShowcaseSpawner` ([05 G5](Explanation/05_Line_By_Line_Code_Explanation.md)); the scene, cameras and renders are built by scripts in [Tools/showcase/](Tools/showcase/) ([05 Part S](Explanation/05_Line_By_Line_Code_Explanation.md)).
+- **Media only.** Every number in a caption comes from the bench batches in *Benchmark results*, not from this scene. The real-time recording's `stat unit` values are illustrative: Lumen, a dense scene and a screen recorder run beside the game.
+- **Art:** CC0 only (Poly Haven models and HDRI; audio from OpenGameArt), listed with links in [CREDITS.md](CREDITS.md). The art is downloaded by `Tools/fetch_assets.py` and not stored in git.
+- **Files:** git holds the 1920 px JPGs ([Media/README.md](Media/README.md) lists every shot). The 4K and 1440p PNGs and both videos, `UpdateBudget_Cinematic_4K.mp4` (3840×2160, 30 fps) and `UpdateBudget_Performance_1440p60.mp4` (2560×1440, 60 fps, native ticks and UpdateBudget switching live), are in the git-ignored `Portfolio/` folder and in the portfolio's shared drive folder.
 
 ## Source code
 
