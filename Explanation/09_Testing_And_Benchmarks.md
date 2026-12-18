@@ -737,6 +737,9 @@ Run job `20261218_031405_89bc07` (`run_bench.py --insights`: B2 and UB at 1 ms, 
 
 ### Showcase media (2026-12-18; media only, no measurement)
 
+**Bench packaging after the Showcase (2026-12-18).** With the git-ignored `Content/Showcase` on disk, an unmapped cook would have pulled the Showcase maps and art into the bench package (`Cook.CookAllByDefault`). `Tools/package.bat` now passes `-MapsToCook=/Engine/Maps/Templates/Template_Default`. Check: package job `20261218_065749_16d9be` cooked 526 packages with `Params.HasMapsToCook` naming only the bench map; the uncooked smoke logged 0 errors; packaged smoke batch `2026-12-18_065932_stagec_smoke` (job `20261218_065932_221a09`): every run exits 0 with 0 log errors.
+
+
 A cinematic lantern scene built from CC0 art, with the bench agent (`AUBDemoAgent`) as 4,000 lanterns placed by `AUBShowcaseSpawner` (05 G5, Part S). It exists to show the system; **no number in this project comes from it**. Every caption quotes the bench batches above.
 
 **The bench project was left as it was.** The bench map, bench configs and the `Build\` package are untouched (`git diff Config/` is empty; `Build\` keeps its 2026-11-20 folder date). The Showcase content is git-ignored (`UpdateBudget/Content/Showcase/`, `UpdateBudget/ArtSource/`, `Build_Showcase/`). The only code added to the game module is the spawner, so after it both targets were rebuilt and the tests and smoke run were repeated:
